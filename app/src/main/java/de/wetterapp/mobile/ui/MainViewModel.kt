@@ -33,6 +33,7 @@ class MainViewModel(val container: AppContainer) : ViewModel() {
     val settings: StateFlow<AppSettings> = container.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val units: StateFlow<Units> = settings.map { Units.from(it) }.stateIn(viewModelScope, SharingStarted.Eagerly, Units())
     val favorites: StateFlow<List<Place>> = container.places.favorites.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val online: StateFlow<Boolean> = container.network.online
     val gpsPlace: StateFlow<Place?> = container.places.gpsPlace.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _locationMessage = MutableStateFlow<String?>(null)

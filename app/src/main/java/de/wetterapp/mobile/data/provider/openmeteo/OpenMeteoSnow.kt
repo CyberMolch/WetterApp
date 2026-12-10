@@ -11,6 +11,7 @@ import de.wetterapp.mobile.domain.SnowData
 import de.wetterapp.mobile.domain.SnowPoint
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -41,7 +42,7 @@ class OpenMeteoSnowProvider(private val client: OkHttpClient) : SnowProvider {
         return build(r, null, null, r.elevation)
     }
 
-    override suspend fun skiAreas(lat: Double, lon: Double): List<SkiArea> = overpass.skiAreas(lat, lon, 80_000)
+    override suspend fun skiAreas(lat: Double, lon: Double): List<SkiArea> = overpass.skiAreas(lat, lon, 60_000)
 
     private suspend fun query(lat: Double, lon: Double, elevation: Double?): OmForecast = api.forecast(
         lat = Geo.round4(lat), lon = Geo.round4(lon),
@@ -117,9 +118,27 @@ data class OverpassCenter(val lat: Double, val lon: Double)
 
 /** OpenStreetMap-Abfragen über die öffentliche Overpass-API (sparsam, mit App-Kennung). */
 class Overpass(private val client: OkHttpClient) {
+    private val endpoints = listOf(
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+    )
+
+    /** Fragt die öffentlichen Overpass-Instanzen nacheinander ab (je max. 20 s). */
     private suspend fun run(query: String): OverpassResponse {
-        val url = "https://overpass-api.de/api/interpreter?data=" + URLEncoder.encode(query, "UTF-8")
-        return Http.json.decodeFromString(OverpassResponse.serializer(), Http.getString(client, url))
+        val data = URLEncoder.encode(query, "UTF-8")
+        var last: Throwable? = null
+        for (e in endpoints) {
+            try {
+                val text = withTimeout(20_000) { Http.getString(client, "$e?data=$data") }
+                return Http.json.decodeFromString(OverpassResponse.serializer(), text)
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException && t !is kotlinx.coroutines.TimeoutCancellationException) throw t
+                android.util.Log.w("WetterApp", "Overpass $e fehlgeschlagen: ${t.message}")
+                last = t
+            }
+        }
+        throw last ?: IllegalStateException("Overpass nicht erreichbar")
     }
 
     private fun OverpassElement.tag(key: String): String? = tags?.get(key)?.jsonPrimitive?.contentOrNull

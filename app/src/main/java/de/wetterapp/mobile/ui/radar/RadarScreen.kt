@@ -164,6 +164,11 @@ fun RadarScreen(vm: MainViewModel, fullscreen: Boolean, onToggleFullscreen: () -
             modifier = Modifier.fillMaxSize(),
         )
 
+        // Abdunklung hinter der Statusleiste, damit Uhrzeit/Symbole lesbar bleiben
+        Box(
+            Modifier.fillMaxWidth().height(110.dp)
+                .background(Brush.verticalGradient(listOf(Color(0xCC0B1325), Color(0x000B1325)))),
+        )
         // Kopfzeile
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp),

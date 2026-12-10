@@ -149,6 +149,7 @@ class WeatherRepository(
                     return@cached provider.fetch(place)
                 } catch (e: Throwable) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
+                    android.util.Log.w("WetterApp", "Wetteranbieter ${provider.name} fehlgeschlagen: ${e.message}")
                     lastError = e
                 }
             }
@@ -217,6 +218,7 @@ class WeatherRepository(
                 return Result.success(p.timeline())
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("WetterApp", "Radaranbieter ${p.id} fehlgeschlagen: ${e.message}")
                 last = e
             }
         }
@@ -304,6 +306,7 @@ class WeatherRepository(
             LoadResult.Ok(data, fromCache = false, fetchedAt = now)
         } catch (e: Throwable) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("WetterApp", "Laden fehlgeschlagen ($key): ${e.javaClass.simpleName}: ${e.message}")
             LoadResult.Failed(e.userMessage(), existing?.first, existing?.second)
         }
     }

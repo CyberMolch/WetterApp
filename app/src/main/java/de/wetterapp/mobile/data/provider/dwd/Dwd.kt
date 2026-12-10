@@ -20,6 +20,7 @@ import de.wetterapp.mobile.domain.RadarFrame
 import de.wetterapp.mobile.domain.RadarTimeline
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.time.Duration
 import java.time.Instant
@@ -119,7 +120,9 @@ class DwdRadarProvider(private val client: OkHttpClient) : RadarProvider {
 
     override suspend fun timeline(): RadarTimeline {
         val now = Instant.now()
-        val times: List<Instant> = runCatching { capabilityTimes() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        // Capabilities können langsam sein – nach 6 s auf berechnete 5-Minuten-Zeitpunkte ausweichen.
+        val times: List<Instant> = withTimeoutOrNull(6_000) { runCatching { capabilityTimes() }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() }
             ?: fallbackTimes(now)
         val latestPast = times.filter { !it.isAfter(now) }.maxOrNull() ?: times.min()
         val past = (0..12).map { latestPast.minus(Duration.ofMinutes(10L * it)) }
@@ -160,7 +163,7 @@ class DwdRadarProvider(private val client: OkHttpClient) : RadarProvider {
     }
 
     private fun fallbackTimes(now: Instant): List<Instant> {
-        val base = now.minus(Duration.ofMinutes(5)).truncatedTo(ChronoUnit.MINUTES)
+        val base = now.minus(Duration.ofMinutes(10)).truncatedTo(ChronoUnit.MINUTES)
         val rounded = base.minusSeconds((base.epochSecond % 300))
         return (0..24).map { rounded.minus(Duration.ofMinutes(5L * it)) }.sorted()
     }

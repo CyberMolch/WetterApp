@@ -32,6 +32,7 @@ class AppContainer(context: Context) {
     val database = AppDatabase.create(context)
     val settings = SettingsRepository(context)
     val locationService = LocationService(context)
+    val network = de.wetterapp.mobile.data.net.NetworkMonitor(context)
 
     val registry = ProviderRegistry(
         openMeteo = OpenMeteoWeatherProvider(http),

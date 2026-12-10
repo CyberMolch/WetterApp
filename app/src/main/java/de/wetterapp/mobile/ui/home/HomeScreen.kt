@@ -122,6 +122,7 @@ fun HomeScreen(
     val units by vm.units.collectAsStateWithLifecycle()
     val locating by vm.locating.collectAsStateWithLifecycle()
     val locationMessage by vm.locationMessage.collectAsStateWithLifecycle()
+    val online by vm.online.collectAsStateWithLifecycle()
     var showProviderPicker by remember { mutableStateOf(false) }
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -140,6 +141,7 @@ fun HomeScreen(
                 Header(
                     state = state,
                     now = now,
+                    online = online,
                     onTitle = onOpenLocations,
                     onSource = { showProviderPicker = true },
                     onSearch = onSearch,
@@ -217,7 +219,7 @@ fun HomeScreen(
 // ------------------------------------------------------------------------------------------------
 
 @Composable
-private fun Header(state: DashboardState, now: Long, onTitle: () -> Unit, onSource: () -> Unit, onSearch: () -> Unit, onBell: () -> Unit) {
+private fun Header(state: DashboardState, now: Long, online: Boolean, onTitle: () -> Unit, onSource: () -> Unit, onSearch: () -> Unit, onBell: () -> Unit) {
     val place = state.place
     val weather = state.weather.data
     val fetched = state.weather.fetchedAt
@@ -233,26 +235,31 @@ private fun Header(state: DashboardState, now: Long, onTitle: () -> Unit, onSour
                     Icon(AppIcons.ChevronDown, "Ort wechseln", tint = WColors.TextSecondary, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val prefix = buildList {
-                        add(if (place?.isCurrentLocation == true) "Aktueller Standort" else place?.country ?: "Kein Ort")
+                // Eine Zeile wie in der Vorlage: Standort • Aktualisierung • Quelle ▾ (antippen = Anbieter wählen)
+                val sub = buildAnnotatedString {
+                    val grey = SpanStyle(color = if (stale || !online) WColors.Sun else WColors.TextTertiary)
+                    withStyle(SpanStyle(color = WColors.TextTertiary)) {
+                        append(if (place?.isCurrentLocation == true) "Aktueller Standort" else place?.country ?: "Kein Ort")
+                        append(" • ")
+                    }
+                    withStyle(grey) {
                         when {
-                            state.refreshing && fetched == null -> add("Wird geladen …")
-                            fetched != null -> add("Aktualisiert ${Fmt.relative(fetched, now)}")
-                        }
-                    }.joinToString(" • ")
-                    AutoText(
-                        prefix + if (weather != null) " • " else "",
-                        WType.Subtitle.copy(color = if (stale) WColors.Sun else WColors.TextTertiary),
-                        Modifier.weight(1f, fill = false), minSize = 9.sp,
-                    )
-                    if (weather != null) {
-                        Row(Modifier.clip(RoundedCornerShape(4.dp)).clickable(onClick = onSource), verticalAlignment = Alignment.CenterVertically) {
-                            AutoText("Quelle: ${weather.providerName} (Kostenlos)", WType.Subtitle.copy(color = WColors.TextSource), minSize = 9.sp)
-                            Icon(AppIcons.TriangleDown, "Anbieter wählen", tint = WColors.TextSource, modifier = Modifier.size(14.dp))
+                            !online -> append("Offline • Stand: " + if (fetched == null) "unbekannt" else Fmt.relative(fetched, now))
+                            state.refreshing && fetched == null -> append("Wird geladen …")
+                            fetched != null -> append("Aktualisiert ${Fmt.relative(fetched, now)}")
+                            else -> append("Noch keine Daten")
                         }
                     }
+                    if (weather != null) {
+                        withStyle(SpanStyle(color = WColors.TextTertiary)) { append(" • ") }
+                        withStyle(SpanStyle(color = WColors.TextSource)) { append("Quelle: ${weather.providerName} (Kostenlos) ▾") }
+                    }
                 }
+                AutoText(
+                    sub, WType.Subtitle,
+                    Modifier.clip(RoundedCornerShape(4.dp)).clickable(enabled = weather != null, onClick = onSource),
+                    minSize = 8.sp,
+                )
                 if (stale) {
                     Text("Daten veraltet – zum Aktualisieren nach unten ziehen", style = WType.Caption.copy(color = WColors.Sun))
                 }
@@ -572,7 +579,7 @@ private fun PollenCard(state: DashboardState, onClick: () -> Unit) {
                     val max = day.maxLevel
                     val index = max?.appIndex ?: 0.0
                     AutoText(
-                        "${(max?.shortLabel ?: "Keine").uppercase()} (${Fmt.number(index, 1)} / 10)",
+                        "${(max?.shortLabel ?: "Keine").uppercase()} (${String.format(java.util.Locale.ROOT, "%.1f", index)} / 10)",
                         WType.PollenLevel.copy(color = pollenColor(max)), minSize = 11.sp,
                     )
                     ScaleBar(WColors.PollenScale, (index / 10.0).toFloat())

@@ -229,8 +229,8 @@ fun IconCircleButton(icon: ImageVector, description: String, onClick: () -> Unit
 
 /** Abschnittsüberschrift innerhalb von Detailseiten. */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = WType.Section, modifier = modifier.padding(horizontal = WDims.ScreenPadding + 4.dp).padding(top = 6.dp))
+fun SectionTitle(text: String, modifier: Modifier = Modifier, uppercase: Boolean = true) {
+    Text(if (uppercase) text.uppercase() else text, style = WType.Section, modifier = modifier.padding(horizontal = WDims.ScreenPadding + 4.dp).padding(top = 6.dp))
 }
 
 /** Bildschirmbreite Karte mit Standardrändern. */

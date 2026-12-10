@@ -92,7 +92,7 @@ fun PollenScreen(vm: MainViewModel) {
                             val max = today?.maxLevel
                             Text("Heute", style = WType.Caption)
                             AutoText(
-                                "${(max?.shortLabel ?: "Keine Angabe").uppercase()} (${Fmt.number(max?.appIndex ?: 0.0, 1)} / 10)",
+                                "${(max?.shortLabel ?: "Keine Angabe").uppercase()} (${String.format(java.util.Locale.ROOT, "%.1f", max?.appIndex ?: 0.0)} / 10)",
                                 WType.PollenLevel.copy(color = pollenColor(max), fontSize = 18.sp), minSize = 12.sp,
                             )
                             ScaleBar(WColors.PollenScale, ((max?.appIndex ?: 0.0) / 10.0).toFloat())

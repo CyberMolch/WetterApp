@@ -92,7 +92,7 @@ fun AirQualityScreen(vm: MainViewModel, onBack: () -> Unit) {
                 Text("0–20 gut • 20–40 akzeptabel • 40–60 mäßig • 60–80 schlecht • 80–100 sehr schlecht • >100 extrem schlecht", style = WType.Caption)
             }
         }
-        item { SectionTitle("Schadstoffe (µg/m³)") }
+        item { SectionTitle("SCHADSTOFFE (µg/m³)", uppercase = false) }
         item {
             ScreenCard {
                 InfoRow("Feinstaub PM2.5", Fmt.number(cur?.pm25, 1))

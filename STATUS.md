@@ -1,4 +1,4 @@
-# Status 1.0.0: Umsetzung, Tests, Einschränkungen
+# Status 1.1.0: Umsetzung, Tests, Einschränkungen
 
 Stand: 10.12.2026. Gebaut und getestet über GitHub Actions (Ubuntu, JDK 17, Android-SDK 36), Gerätetest im Emulator Android 14 (Pixel 6, 1080 × 2400) mit Standort Garmisch-Partenkirchen und echten Live-Daten.
 
@@ -16,6 +16,9 @@ Stand: 10.12.2026. Gebaut und getestet über GitHub Actions (Ubuntu, JDK 17, And
 | Radar (DWD) mit Zeitleiste, Vorhersage-Frames, Standortmarker; Radarvorschau auf der Startseite | funktioniert |
 | Offline-Start (WLAN/Daten aus) | gespeicherte Daten + Hinweis „Offline • Stand: vor X Min.“ |
 | Neuinstallation über die bestehende App (`adb install -r`) | Daten bleiben erhalten |
+| **Update 1.0.0 → 1.1.0** (alte Version installiert und benutzt, neue darüber installiert) | Ort, Einstellungen und Freigaben erhalten, kein erneutes Onboarding |
+| Animationen (Release-Build, Systemanimationen an): schwebende Wolke, fallender Regen/Schnee, Kurve, Balken | laufen, kein Absturz |
+| Ganze Grad (z. B. 6,0 → „6°C“) | geprüft (Unit-Test + Screenshot) |
 | Abstürze (Crash-Log) | keine |
 | R8-minifizierter Release-Build im Emulator (Start, Radar, Schnee, Pollen, Mehr, Einstellungen) | läuft, kein Absturz |
 | Signatur der Release-APK (`apksigner verify`) | gültig (APK Signature Scheme v3), Zertifikat siehe SIGNING.md |
@@ -25,7 +28,7 @@ Stand: 10.12.2026. Gebaut und getestet über GitHub Actions (Ubuntu, JDK 17, And
 
 - **Echtes Gerät:** Getestet wurde nur im Emulator. Kamera, Sensoren und Energiesparmodi realer Geräte sind nicht geprüft.
 - **Hintergrund-Benachrichtigungen:** Implementiert mit WorkManager (≥ 15 Min.), aber nicht über längere Zeit im Emulator beobachtet. Eine Zustellung in Echtzeit ist technisch nicht garantiert.
-- **In-App-Update:** Prüfung, Download, SHA-256-Kontrolle und Installer-Aufruf sind implementiert. Ein echtes Update 1.0.0 → 1.0.1 ist erst mit einer zweiten Version testbar.
+- **In-App-Update:** 1.1.0 liegt im Update-Kanal; eine installierte 1.0.0 bietet das Update unter Einstellungen → App-Aktualisierung an. Der Weg „Download → Android-Installer“ wurde im Emulator nicht automatisiert durchgeklickt (System-Dialog), das Überinstallieren selbst ist getestet.
 - **Skigebietssuche/Gipfel (Overpass):** Hängt von öffentlichen Overpass-Servern ab. Während der Tests (10.12.2026) war overpass-api.de überlastet (HTTP 502/Timeout), und overpass.kumi.systems meldete einen eigenen Datenbankfehler. Die App weicht automatisch auf drei Server aus und zeigt sonst „Keine Daten verfügbar“ bzw. „nicht erreichbar“. Die Anzeige des Bergwerts und die Skigebietsliste konnten deshalb im Test **nicht** mit echten Daten bestätigt werden.
 - **Andere Displaygrößen:** Das Layout ist adaptiv (Auto-Textgrößen, relative Breiten), geprüft wurde aber nur 1080 × 2400.
 

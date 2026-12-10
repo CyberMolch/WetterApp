@@ -40,6 +40,9 @@ jobs:
           for f in apk/*.apk; do echo "== $f"; $BT/aapt2 dump badging "$f" | head -3; done > out/apk-info.txt
           sha256sum apk/*.apk >> out/apk-info.txt
           mkdir -p out/tools && cp $BT/lib/apksigner.jar $BT/zipalign out/tools/ && (cp -r $BT/lib64 out/tools/ || true)
+          # Nur für den Gerätetest: R8-Release-Build mit dem CI-Debug-Schlüssel signieren (nicht zur Verteilung).
+          $BT/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey --out /tmp/release-test-signed.apk apk/WetterApp-Android-1.0.0-release-unsigned.apk
 
       - name: Netzwerk-Diagnose (Erreichbarkeit der Datenquellen vom Runner)
         if: always()
@@ -84,7 +87,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: python3 ci/device_test.py 2>&1 | tee out/device-console.log
+          script: python3 ci/device_test.py 2>&1 | tee out/device-console.log; python3 ci/release_smoke.py 2>&1 | tee out/release-smoke.log
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -113,6 +113,7 @@ private val licenses = listOf(
 )
 
 private val changelog = listOf(
+    Block("1.1.1 (versionCode 3)", "Beim Scrollen läuft der Inhalt nicht mehr unter der Statusleiste durch."),
     Block(
         "1.1.0 (versionCode 2)",
         "Temperaturen in ganzen Grad. Animationen und Wettereffekte (fallender Schnee/Regen, schwebende Wolken, Blitze, Nebel), " +

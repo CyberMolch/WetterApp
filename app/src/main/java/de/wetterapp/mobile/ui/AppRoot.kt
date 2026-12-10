@@ -46,6 +46,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -150,8 +156,30 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
     val animations = settings.animations && systemAnimations
+    // Höhe von Statusleiste/Kamera-Aussparung: Dieser Bereich wird nach dem Inhalt mit dem
+    // App-Hintergrund übermalt, damit beim Scrollen nichts unter der Statusleiste durchläuft.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val statusTop = WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(density).toFloat()
+    val fadePx = with(density) { 10.dp.toPx() }
     androidx.compose.runtime.CompositionLocalProvider(de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled provides animations) {
-    Box(Modifier.fillMaxSize().background(WColors.background)) {
+    Box(
+        Modifier.fillMaxSize().background(WColors.background).drawWithContent {
+            drawContent()
+            if (statusTop > 0f && currentRoute != Routes.RADAR) {
+                // Gleicher Verlauf wie der Bildschirmhintergrund (über die volle Größe berechnet), nur oben sichtbar
+                clipRect(bottom = statusTop) { drawRect(WColors.background) }
+                // Weicher Übergang unter der Statusleiste
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(WColors.BgTopRight.copy(alpha = 0.55f), WColors.BgTopRight.copy(alpha = 0f)),
+                        startY = statusTop, endY = statusTop + fadePx,
+                    ),
+                    topLeft = Offset(0f, statusTop),
+                    size = androidx.compose.ui.geometry.Size(size.width, fadePx),
+                )
+            }
+        },
+    ) {
         NavHost(
             nav, startDestination = Routes.HOME, modifier = Modifier.fillMaxSize(),
             enterTransition = {

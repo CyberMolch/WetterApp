@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (versionCode 3) – 2026-12-10
+
+- Inhalte scrollen nicht mehr sichtbar unter der Statusleiste durch: Der Bereich der Statusleiste behält den App-Hintergrund, mit weichem Übergang darunter
+
 ## 1.1.0 (versionCode 2) – 2026-12-10
 
 - Temperaturen werden auf ganze Grad gerundet angezeigt (z. B. „4°C“ statt „3.7°C“; ±0,5 wird vom Nullpunkt weg gerundet)

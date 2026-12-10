@@ -17,14 +17,16 @@ Stand: 10.12.2026. Gebaut und getestet über GitHub Actions (Ubuntu, JDK 17, And
 | Offline-Start (WLAN/Daten aus) | gespeicherte Daten + Hinweis „Offline • Stand: vor X Min.“ |
 | Neuinstallation über die bestehende App (`adb install -r`) | Daten bleiben erhalten |
 | Abstürze (Crash-Log) | keine |
-| Signatur der Release-APK (`apksigner verify`) | v2/v3 gültig |
+| R8-minifizierter Release-Build im Emulator (Start, Radar, Schnee, Pollen, Mehr, Einstellungen) | läuft, kein Absturz |
+| Signatur der Release-APK (`apksigner verify`) | gültig (APK Signature Scheme v3), Zertifikat siehe SIGNING.md |
+| Update-Kanal (`update.json` + APK im Branch `updates`, raw.githubusercontent.com) | erreichbar, SHA-256 stimmt |
 
 ## Nur teilweise oder nicht automatisch geprüft
 
 - **Echtes Gerät:** Getestet wurde nur im Emulator. Kamera, Sensoren und Energiesparmodi realer Geräte sind nicht geprüft.
 - **Hintergrund-Benachrichtigungen:** Implementiert mit WorkManager (≥ 15 Min.), aber nicht über längere Zeit im Emulator beobachtet. Eine Zustellung in Echtzeit ist technisch nicht garantiert.
 - **In-App-Update:** Prüfung, Download, SHA-256-Kontrolle und Installer-Aufruf sind implementiert. Ein echtes Update 1.0.0 → 1.0.1 ist erst mit einer zweiten Version testbar.
-- **Skigebietssuche/Gipfel (Overpass):** Hängt von der Verfügbarkeit öffentlicher Overpass-Server ab. Im CI-Emulator teils nicht erreichbar, dann erscheint „Keine Daten verfügbar“.
+- **Skigebietssuche/Gipfel (Overpass):** Hängt von öffentlichen Overpass-Servern ab. Während der Tests (10.12.2026) war overpass-api.de überlastet (HTTP 502/Timeout), und overpass.kumi.systems meldete einen eigenen Datenbankfehler. Die App weicht automatisch auf drei Server aus und zeigt sonst „Keine Daten verfügbar“ bzw. „nicht erreichbar“. Die Anzeige des Bergwerts und die Skigebietsliste konnten deshalb im Test **nicht** mit echten Daten bestätigt werden.
 - **Andere Displaygrößen:** Das Layout ist adaptiv (Auto-Textgrößen, relative Breiten), geprüft wurde aber nur 1080 × 2400.
 
 ## Bewusste Einschränkungen (fehlende kostenlose Datenquellen)

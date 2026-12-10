@@ -41,8 +41,10 @@ jobs:
           sha256sum apk/*.apk >> out/apk-info.txt
           mkdir -p out/tools && cp $BT/lib/apksigner.jar $BT/zipalign out/tools/ && (cp -r $BT/lib64 out/tools/ || true)
           # Nur für den Gerätetest: R8-Release-Build mit dem CI-Debug-Schlüssel signieren (nicht zur Verteilung).
-          $BT/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android \
-            --ks-key-alias androiddebugkey --out /tmp/release-test-signed.apk apk/WetterApp-Android-1.0.0-release-unsigned.apk
+          keytool -genkeypair -keystore /tmp/ci-test.jks -storetype PKCS12 -alias ci -keyalg RSA -keysize 2048 \
+            -validity 2 -storepass citest -keypass citest -dname "CN=CI Test" -noprompt
+          $BT/apksigner sign --ks /tmp/ci-test.jks --ks-pass pass:citest --key-pass pass:citest \
+            --ks-key-alias ci --out /tmp/release-test-signed.apk apk/WetterApp-Android-1.0.0-release-unsigned.apk
 
       - name: Netzwerk-Diagnose (Erreichbarkeit der Datenquellen vom Runner)
         if: always()

@@ -179,7 +179,7 @@ fun RadarScreen(vm: MainViewModel, fullscreen: Boolean, onToggleFullscreen: () -
             Spacer(Modifier.width(6.dp))
             MapButton(AppIcons.Layers, "Kartenebenen") { showLayers = true }
             Spacer(Modifier.width(6.dp))
-            MapButton(if (fullscreen) AppIcons.FullscreenExit else AppIcons.Fullscreen, if (fullscreen) "Vollbild beenden" else "Vollbild", onToggleFullscreen)
+            MapButton(if (fullscreen) AppIcons.FullscreenExit else AppIcons.Fullscreen, if (fullscreen) "Vollbild beenden" else "Vollbild", onClick = onToggleFullscreen)
         }
 
         // Rechte Steuerung

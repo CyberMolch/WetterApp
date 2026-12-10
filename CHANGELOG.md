@@ -1,0 +1,18 @@
+# Changelog
+
+## 1.0.0 (versionCode 1) – 2026-12-10
+
+Erste Version.
+
+- Startseite pixelnah nach Designvorlage (Design-Tokens in `ui/theme/Theme.kt`), native Wettergrafiken
+- Aktuelles Wetter, stündliche Vorhersage mit Temperaturkurve, 7-Tage-Liste mit Temperaturbalken
+- Detailvorhersage 24 h / 48 h / 7 / 10 / 14 Tage (je nach Anbieter) mit Diagrammen und Tagesdetails
+- Interaktives Radar (MapLibre): DWD-Niederschlagsradar inkl. Kurzfristvorhersage, RainViewer weltweit mit Schnee
+- Schnee & Wintersport (Modellwerte, Gipfel aus OSM, Skigebietssuche)
+- Pollenflug (DWD-Index bzw. CAMS-Modell), app-eigener Index 0–10 dokumentiert
+- Luftqualität (EAQI + Schadstoffe), Sonne & Mond (lokale Berechnung)
+- Amtliche DWD-Warnungen mit Benachrichtigung (WorkManager)
+- Ortssuche weltweit inkl. PLZ, GPS optional, Favoriten mit Reihenfolge
+- Modulare Anbieterarchitektur mit automatischem Wechsel, Offline-Cache, Markierung veralteter Daten
+- Einstellungen: Anbieter, Einheiten, Intervall, Benachrichtigungen, Kacheln, Kartenstil, Datenschutz, Lizenzen
+- In-App-Update-Prüfung über den öffentlichen Branch `updates`

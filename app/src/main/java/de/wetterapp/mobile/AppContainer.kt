@@ -20,6 +20,7 @@ import de.wetterapp.mobile.data.provider.rainviewer.RainViewerProvider
 import de.wetterapp.mobile.data.repo.PlaceRepository
 import de.wetterapp.mobile.data.repo.ProviderRegistry
 import de.wetterapp.mobile.data.repo.WeatherRepository
+import de.wetterapp.mobile.data.update.UpdateChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,4 +49,5 @@ class AppContainer(context: Context) {
 
     val places = PlaceRepository(database.places(), settings, locationService, registry.geocoding)
     val weather = WeatherRepository(registry, database.cache(), settings, appScope)
+    val updates = UpdateChecker(context, http)
 }

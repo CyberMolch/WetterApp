@@ -1,19 +1,304 @@
 package de.wetterapp.mobile.ui
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import de.wetterapp.mobile.AppContainer
+import de.wetterapp.mobile.ui.details.AirQualityScreen
+import de.wetterapp.mobile.ui.details.AstroScreen
+import de.wetterapp.mobile.ui.details.WarningsScreen
+import de.wetterapp.mobile.ui.forecast.DayDetailScreen
+import de.wetterapp.mobile.ui.forecast.ForecastScreen
+import de.wetterapp.mobile.ui.home.HomeScreen
+import de.wetterapp.mobile.ui.icons.AppIcons
+import de.wetterapp.mobile.ui.locations.LocationsScreen
+import de.wetterapp.mobile.ui.more.InfoPage
+import de.wetterapp.mobile.ui.more.InfoScreen
+import de.wetterapp.mobile.ui.more.MoreScreen
+import de.wetterapp.mobile.ui.more.SettingsScreen
+import de.wetterapp.mobile.ui.pollen.PollenScreen
+import de.wetterapp.mobile.ui.radar.RadarScreen
+import de.wetterapp.mobile.ui.snow.SnowScreen
 import de.wetterapp.mobile.ui.theme.WColors
+import de.wetterapp.mobile.ui.theme.WDims
+import de.wetterapp.mobile.ui.theme.WType
 
-// Vorläufiger Platzhalter für den ersten CI-Lauf.
+object Routes {
+    const val HOME = "home"
+    const val RADAR = "radar"
+    const val SNOW = "snow"
+    const val POLLEN = "pollen"
+    const val MORE = "more"
+    const val FORECAST = "forecast"
+    const val DAY = "day/{date}"
+    const val AIR = "air"
+    const val ASTRO = "astro"
+    const val WARNINGS = "warnings"
+    const val LOCATIONS = "locations?search={search}"
+    const val SETTINGS = "settings"
+    const val INFO = "info/{page}"
+
+    fun day(date: String) = "day/$date"
+    fun locations(search: Boolean = false) = "locations?search=$search"
+    fun info(page: InfoPage) = "info/${page.name}"
+}
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab(Routes.HOME, "Wetter", AppIcons.Sun),
+    Tab(Routes.RADAR, "Radar", AppIcons.Radar),
+    Tab(Routes.SNOW, "Schnee", AppIcons.Snowflake),
+    Tab(Routes.POLLEN, "Pollen", AppIcons.Tulip),
+    Tab(Routes.MORE, "Mehr", AppIcons.Menu),
+)
+
 @Composable
 fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(WColors.background), contentAlignment = Alignment.Center) {
-        Text("WetterApp")
+    val vm: MainViewModel = viewModel(factory = viewModelFactory { initializer { MainViewModel(container) } })
+    val nav = rememberNavController()
+    val backStack by nav.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    val settings by vm.settings.collectAsStateWithLifecycle()
+
+    // Standortberechtigung (genau oder ungefähr – beides wird akzeptiert).
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.any { it }) vm.locate(select = true)
+        vm.onboardingDone()
+    }
+    val requestLocation: () -> Unit = {
+        permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
+
+    LaunchedEffect(pendingRoute) {
+        if (pendingRoute != null) {
+            when (pendingRoute) {
+                "warnings" -> nav.navigate(Routes.WARNINGS)
+                "pollen" -> nav.navigateTab(Routes.POLLEN)
+            }
+            onRouteConsumed()
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(WColors.background)) {
+        NavHost(nav, startDestination = Routes.HOME, modifier = Modifier.fillMaxSize()) {
+            composable(Routes.HOME) {
+                HomeScreen(
+                    vm = vm,
+                    onOpenLocations = { nav.navigate(Routes.locations()) },
+                    onSearch = { nav.navigate(Routes.locations(search = true)) },
+                    onWarnings = { nav.navigate(Routes.WARNINGS) },
+                    onForecast = { nav.navigate(Routes.FORECAST) },
+                    onDay = { nav.navigate(Routes.day(it)) },
+                    onRadar = { nav.navigateTab(Routes.RADAR) },
+                    onSnow = { nav.navigateTab(Routes.SNOW) },
+                    onPollen = { nav.navigateTab(Routes.POLLEN) },
+                    onAir = { nav.navigate(Routes.AIR) },
+                    onAstro = { nav.navigate(Routes.ASTRO) },
+                    onSettings = { nav.navigate(Routes.SETTINGS) },
+                    onRequestLocation = requestLocation,
+                )
+            }
+            composable(Routes.RADAR) {
+                RadarScreen(vm = vm, fullscreen = fullscreen, onToggleFullscreen = { fullscreen = !fullscreen })
+            }
+            composable(Routes.SNOW) { SnowScreen(vm = vm) }
+            composable(Routes.POLLEN) { PollenScreen(vm = vm) }
+            composable(Routes.MORE) {
+                MoreScreen(
+                    vm = vm,
+                    onNavigate = { nav.navigate(it) },
+                )
+            }
+            composable(Routes.FORECAST) { ForecastScreen(vm = vm, onBack = { nav.popBackStack() }, onDay = { nav.navigate(Routes.day(it)) }) }
+            composable(Routes.DAY, arguments = listOf(navArgument("date") { type = NavType.StringType })) { entry ->
+                DayDetailScreen(vm = vm, date = entry.arguments?.getString("date").orEmpty(), onBack = { nav.popBackStack() })
+            }
+            composable(Routes.AIR) { AirQualityScreen(vm = vm, onBack = { nav.popBackStack() }) }
+            composable(Routes.ASTRO) { AstroScreen(vm = vm, onBack = { nav.popBackStack() }) }
+            composable(Routes.WARNINGS) {
+                WarningsScreen(vm = vm, onBack = { nav.popBackStack() }, onSettings = { nav.navigate(Routes.SETTINGS) })
+            }
+            composable(
+                Routes.LOCATIONS,
+                arguments = listOf(navArgument("search") { type = NavType.BoolType; defaultValue = false }),
+            ) { entry ->
+                LocationsScreen(
+                    vm = vm,
+                    focusSearch = entry.arguments?.getBoolean("search") ?: false,
+                    onBack = { nav.popBackStack() },
+                    onRequestLocation = requestLocation,
+                )
+            }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(vm = vm, onBack = { nav.popBackStack() }, onNavigate = { nav.navigate(it) })
+            }
+            composable(Routes.INFO, arguments = listOf(navArgument("page") { type = NavType.StringType })) { entry ->
+                val page = InfoPage.entries.firstOrNull { it.name == entry.arguments?.getString("page") } ?: InfoPage.ABOUT
+                InfoScreen(vm = vm, page = page, onBack = { nav.popBackStack() })
+            }
+        }
+
+        val showBar = currentRoute in tabs.map { it.route } && !(fullscreen && currentRoute == Routes.RADAR)
+        AnimatedVisibility(showBar, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
+            BottomBar(currentRoute) { nav.navigateTab(it) }
+        }
+
+        // Erster Start: transparente Abfrage zur Standortnutzung.
+        if (!settings.onboardingDone && currentRoute == Routes.HOME) {
+            OnboardingDialog(
+                onAllow = requestLocation,
+                onManual = {
+                    vm.onboardingDone()
+                    vm.updateSettings { it.setUseDeviceLocation(false) }
+                    nav.navigate(Routes.locations(search = true))
+                },
+            )
+        }
+    }
+}
+
+private fun NavHostController.navigateTab(route: String) {
+    navigate(route) {
+        popUpTo(Routes.HOME) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+/** Untere Navigationsleiste wie in der Vorlage: schwebend, gerundet, aktiver Reiter mit Leuchtkante. */
+@Composable
+private fun BottomBar(currentRoute: String?, onSelect: (String) -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier
+            .navigationBarsPadding()
+            .padding(start = 13.dp, end = 13.dp, bottom = 8.dp)
+            .fillMaxWidth()
+            .height(WDims.NavHeight)
+            .clip(shape)
+            .background(WColors.NavBg.copy(alpha = 0.97f))
+            .border(1.dp, WColors.NavBorder, shape),
+    ) {
+        tabs.forEach { tab ->
+            val selected = currentRoute == tab.route
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .then(
+                        if (selected) Modifier
+                            .background(Brush.verticalGradient(listOf(WColors.NavSelectedTop, WColors.NavSelectedBottom)))
+                            .drawBehind {
+                                drawLine(WColors.NavIndicator, Offset(0f, 1f), Offset(size.width, 1f), 2.5.dp.toPx())
+                            }
+                        else Modifier,
+                    )
+                    .semantics {
+                        this.selected = selected
+                        contentDescription = tab.label
+                    }
+                    .clickable(role = Role.Tab) { onSelect(tab.route) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                if (tab.route == Routes.HOME && selected) {
+                    de.wetterapp.mobile.ui.components.WeatherGlyph(
+                        de.wetterapp.mobile.domain.WeatherCondition.PARTLY_CLOUDY, true, 24.dp,
+                    )
+                } else {
+                    Icon(tab.icon, null, tint = if (selected) WColors.Accent else WColors.NavUnselected, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(tab.label, style = WType.NavLabel.copy(color = if (selected) WColors.Accent else WColors.NavUnselected))
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingDialog(onAllow: () -> Unit, onManual: () -> Unit) {
+    var visible by remember { mutableStateOf(true) }
+    if (!visible) return
+    Dialog(onDismissRequest = {}) {
+        Column(
+            Modifier.clip(RoundedCornerShape(22.dp)).background(WColors.CardTop).border(1.dp, WColors.CardBorder, RoundedCornerShape(22.dp)).padding(20.dp),
+        ) {
+            Icon(AppIcons.Pin, null, tint = WColors.Pin, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.height(10.dp))
+            Text("Wetter für deinen Standort?", style = WType.Title)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Die WetterApp kann deinen Standort verwenden, um das Wetter vor Ort anzuzeigen. " +
+                    "Die Koordinaten werden nur gerundet an die gewählten Wetterdienste übertragen und nicht gespeichert oder weitergegeben. " +
+                    "Ein ungefährer Standort genügt. Ohne Freigabe kannst du jeden Ort manuell suchen.",
+                style = WType.Body.copy(color = WColors.TextSecondary),
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = { visible = false; onAllow() },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = WColors.Accent),
+            ) { Text("Standort freigeben") }
+            TextButton(onClick = { visible = false; onManual() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Ort manuell suchen", color = WColors.AccentLight)
+            }
+        }
     }
 }

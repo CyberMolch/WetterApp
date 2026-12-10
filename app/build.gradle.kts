@@ -36,6 +36,10 @@ val hasReleaseSigning = releaseStoreFile != null && releaseStorePassword != null
 val contact = (project.findProperty("wetterapp.contact") as String?)
     ?: "https://github.com/CyberMolch/WetterApp"
 
+// Öffentlicher Update-Kanal (Branch "updates" im öffentlichen Repository).
+val updateUrl = (project.findProperty("wetterapp.updateUrl") as String?)
+    ?: "https://raw.githubusercontent.com/CyberMolch/WetterApp/updates/update.json"
+
 android {
     namespace = "de.wetterapp.mobile"
     compileSdk = 36
@@ -48,7 +52,10 @@ android {
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "USER_AGENT_CONTACT", "\"$contact\"")
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
         vectorDrawables { useSupportLibrary = true }
+        // Universelle APK für alle aktuellen Geräte (32-bit-x86 entfällt, spart ca. 10 MB).
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     signingConfigs {

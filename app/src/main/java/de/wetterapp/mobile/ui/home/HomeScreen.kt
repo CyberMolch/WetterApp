@@ -347,14 +347,14 @@ private fun Hero(weather: WeatherData, units: Units, now: Long) {
     val condition = cur?.condition?.takeIf { it != WeatherCondition.UNKNOWN } ?: hour?.condition ?: WeatherCondition.UNKNOWN
     val isDay = cur?.isDay ?: hour?.isDay ?: true
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val artW: Dp = (maxWidth * 0.36f).coerceIn(108.dp, 150.dp)
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            WeatherArt(condition, isDay, Modifier.width(artW).height(artW * 0.9f))
-            Spacer(Modifier.width(12.dp))
+        val artW: Dp = (maxWidth * 0.33f).coerceIn(104.dp, 140.dp)
+        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            WeatherArt(condition, isDay, Modifier.width(artW).height(artW * 0.86f))
+            Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
                 AutoText(units.tempPrecise(cur?.temperature ?: hour?.temperature), WType.Temperature, minSize = 34.sp)
                 AutoText(condition.label, WType.Condition, minSize = 12.sp)
-                Spacer(Modifier.height(9.dp))
+                Spacer(Modifier.height(7.dp))
                 Pill {
                     Text("▲", style = WType.Pill.copy(color = WColors.HighRed, fontSize = 11.sp))
                     Spacer(Modifier.width(5.dp))
@@ -364,7 +364,7 @@ private fun Hero(weather: WeatherData, units: Units, now: Long) {
                     Spacer(Modifier.width(5.dp))
                     AutoText("Tiefst: ${units.tempSignedUnit(day?.tempMin)}", WType.Pill, minSize = 9.sp)
                 }
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(5.dp))
                 val feels = cur?.feelsLike ?: hour?.feelsLike
                 val precip = hour?.precipitationProbability
                 val parts = buildList {
@@ -393,7 +393,7 @@ private fun HourlyCard(weather: WeatherData, units: Units, now: Long, onDetails:
     }
     GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding), onClick = onDetails) {
         CardHeader(AppIcons.Clock, "Stündliche Vorhersage", action = "Details", onAction = onDetails)
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(5.dp))
         if (hours.isEmpty()) {
             Text("Keine stündlichen Daten verfügbar.", style = WType.Meta)
         } else {
@@ -407,16 +407,16 @@ private fun HourlyStrip(hours: List<HourlyPoint>, units: Units, tz: String) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = 5.dp
         val cellW = (maxWidth - gap * 6) / 7
-        val cellH = 84.dp
+        val cellH = 78.dp
         val total = cellW * hours.size + gap * (hours.size - 1)
         val temps = hours.mapNotNull { it.temperature }
         val tMin = temps.minOrNull() ?: 0.0
         val tMax = temps.maxOrNull() ?: 0.0
-        // Kurvenbereich: 54 dp (wärmster Wert) bis 61 dp (kältester Wert) ab Zellenoberkante.
+        // Kurvenbereich: 50 dp (wärmster Wert) bis 57 dp (kältester Wert) ab Zellenoberkante.
         fun pointY(t: Double?): Dp {
-            if (t == null || tMax - tMin < 0.01) return 57.5.dp
+            if (t == null || tMax - tMin < 0.01) return 53.5.dp
             val f = ((t - tMin) / (tMax - tMin)).toFloat()
-            return 61.dp - (7.dp * f)
+            return 57.dp - (7.dp * f)
         }
         Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             Box(Modifier.width(total).height(cellH)) {
@@ -431,16 +431,16 @@ private fun HourlyStrip(hours: List<HourlyPoint>, units: Units, tz: String) {
                         AutoText(
                             if (now) "Jetzt" else Fmt.time(h.time, tz),
                             if (now) WType.CellTime.copy(color = WColors.TextPrimary, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else WType.CellTime,
-                            Modifier.fillMaxWidth().offset(y = 6.dp), minSize = 8.sp, textAlign = TextAlign.Center,
+                            Modifier.fillMaxWidth().offset(y = 5.dp), minSize = 8.sp, textAlign = TextAlign.Center,
                         )
-                        WeatherGlyph(h.condition, h.isDay, 17.dp, Modifier.align(Alignment.TopCenter).offset(y = 21.dp))
+                        WeatherGlyph(h.condition, h.isDay, 15.dp, Modifier.align(Alignment.TopCenter).offset(y = 19.dp))
                         AutoText(
                             units.tempSigned(h.temperature).let { if (it.startsWith("+")) it else it },
                             WType.CellTemp,
-                            Modifier.fillMaxWidth().offset(y = pointY(h.temperature) - 18.dp), minSize = 9.sp, textAlign = TextAlign.Center,
+                            Modifier.fillMaxWidth().offset(y = pointY(h.temperature) - 16.dp), minSize = 9.sp, textAlign = TextAlign.Center,
                         )
                         Row(
-                            Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
+                            Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val snowy = (h.snowfall ?: 0.0) > 0.0 || h.condition.isSnowy
@@ -463,8 +463,8 @@ private fun HourlyStrip(hours: List<HourlyPoint>, units: Units, tz: String) {
                     pts.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
                     drawPath(path, WColors.Curve, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
                     pts.forEach { p ->
-                        drawCircle(WColors.CurvePoint.copy(alpha = 0.3f), 5.5.dp.toPx(), p)
-                        drawCircle(WColors.CurvePoint, 3.5.dp.toPx(), p)
+                        drawCircle(WColors.CurvePoint.copy(alpha = 0.3f), 5.dp.toPx(), p)
+                        drawCircle(WColors.CurvePoint, 3.dp.toPx(), p)
                     }
                 }
             }
@@ -566,7 +566,7 @@ private fun PollenCard(state: DashboardState, onClick: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding), onClick = onClick) {
         CardHeader(AppIcons.Tulip, "Pollenvorhersage")
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FlowerArt(Modifier.width(44.dp).height(54.dp))
+            FlowerArt(Modifier.width(38.dp).height(48.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 val day = pollen?.today
@@ -598,8 +598,8 @@ private fun PollenCard(state: DashboardState, onClick: () -> Unit) {
                         val e = day.entries.firstOrNull { it.type == t }
                         "${t.label}: ${if (e?.available == true) e.level?.shortLabel ?: "–" else "k. A."}"
                     }
-                    AutoText(text, WType.Body, minSize = 8.5.sp)
-                    AutoText(pollenAdvice(max), WType.Meta.copy(fontSize = 11.5.sp), minSize = 8.5.sp)
+                    AutoText(text, WType.Body.copy(fontSize = 11.5.sp), minSize = 8.5.sp)
+                    AutoText(pollenAdvice(max), WType.Meta, minSize = 8.5.sp)
                 }
             }
         }
@@ -622,7 +622,7 @@ private fun DailyCard(weather: WeatherData, units: Units, onDetails: () -> Unit,
             if (i > 0) ThinDivider()
             val isToday = i == 0 && Fmt.weekdayShort(d.date, weather.timezone) == "Heute"
             Row(
-                Modifier.fillMaxWidth().height(29.dp).clip(RoundedCornerShape(6.dp)).clickable { onDay(d.date) },
+                Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(6.dp)).clickable { onDay(d.date) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AutoText(
@@ -630,7 +630,7 @@ private fun DailyCard(weather: WeatherData, units: Units, onDetails: () -> Unit,
                     if (isToday) WType.RowBold else WType.Row,
                     Modifier.width(44.dp), minSize = 10.sp,
                 )
-                WeatherGlyph(d.condition, true, 17.dp)
+                WeatherGlyph(d.condition, true, 16.dp)
                 Spacer(Modifier.width(8.dp))
                 AutoText(d.condition.shortLabel, WType.Row, Modifier.weight(1f), minSize = 9.5.sp)
                 AutoText(units.tempSigned(d.tempMin), WType.RowBold.copy(color = WColors.LowTempText), Modifier.width(34.dp), minSize = 9.sp, textAlign = TextAlign.End)

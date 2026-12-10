@@ -347,7 +347,7 @@ private fun Hero(weather: WeatherData, units: Units, now: Long) {
     val condition = cur?.condition?.takeIf { it != WeatherCondition.UNKNOWN } ?: hour?.condition ?: WeatherCondition.UNKNOWN
     val isDay = cur?.isDay ?: hour?.isDay ?: true
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val artW: Dp = (maxWidth * 0.33f).coerceIn(104.dp, 140.dp)
+        val artW: Dp = (maxWidth * 0.31f).coerceIn(100.dp, 132.dp)
         Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             WeatherArt(condition, isDay, Modifier.width(artW).height(artW * 0.86f))
             Spacer(Modifier.width(18.dp))
@@ -622,7 +622,7 @@ private fun DailyCard(weather: WeatherData, units: Units, onDetails: () -> Unit,
             if (i > 0) ThinDivider()
             val isToday = i == 0 && Fmt.weekdayShort(d.date, weather.timezone) == "Heute"
             Row(
-                Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(6.dp)).clickable { onDay(d.date) },
+                Modifier.fillMaxWidth().height(24.5.dp).clip(RoundedCornerShape(6.dp)).clickable { onDay(d.date) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AutoText(

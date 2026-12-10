@@ -108,7 +108,7 @@ val Inter = FontFamily(
 
 object WType {
     private val base = TextStyle(fontFamily = Inter, color = WColors.TextPrimary)
-    val Temperature = base.copy(fontSize = 50.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp, lineHeight = 54.sp)
+    val Temperature = base.copy(fontSize = 47.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp, lineHeight = 50.sp)
     val Condition = base.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
     val Title = base.copy(fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
     val Subtitle = base.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = WColors.TextTertiary, lineHeight = 14.sp)

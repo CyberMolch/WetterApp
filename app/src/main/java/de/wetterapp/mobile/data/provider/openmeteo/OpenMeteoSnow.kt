@@ -128,7 +128,8 @@ class Overpass(private val client: OkHttpClient) {
 
     /** Fragt die öffentlichen Overpass-Instanzen nacheinander ab (je max. 12 s). */
     private suspend fun run(query: String): OverpassResponse {
-        val data = URLEncoder.encode(query, "UTF-8")
+        // Leerzeichen als %20 (nicht "+"), sonst lehnt Overpass die Abfrage ab.
+        val data = URLEncoder.encode(query, "UTF-8").replace("+", "%20")
         var last: Throwable? = null
         for (e in endpoints) {
             try {

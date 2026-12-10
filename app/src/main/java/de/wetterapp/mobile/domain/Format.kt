@@ -18,25 +18,25 @@ class Units(
 ) {
     fun tempValue(c: Double): Double = if (temp == TempUnit.FAHRENHEIT) c * 9.0 / 5.0 + 32.0 else c
 
-    /** "-1.5°C" (eine Nachkommastelle, wie im Referenzdesign). */
+    /** Ganze Grad, ±0,5 wird vom Nullpunkt weg gerundet (3,5 → 4, −1,5 → −2). */
+    fun tempInt(c: Double): Int = roundHalfAway(tempValue(c))
+
+    /** Aktuelle Temperatur ohne Nachkommastelle: "4°C", "-2°C". */
     fun tempPrecise(c: Double?): String {
         if (c == null) return "–"
-        val v = tempValue(c)
-        val s = String.format(Locale.ROOT, "%.1f", v).replace("-0.0", "0.0")
-        return "$s${temp.symbol}"
+        return "${tempInt(c)}${temp.symbol}"
     }
 
     /** "-1°" ohne Vorzeichen-Plus. */
     fun tempShort(c: Double?): String {
         if (c == null) return "–"
-        val v = tempValue(c).roundToInt()
-        return "${if (v == 0) 0 else v}°"
+        return "${tempInt(c)}°"
     }
 
     /** "+2°" / "-4°" / "0°" (Vorzeichen wie in der Vorlage). */
     fun tempSigned(c: Double?): String {
         if (c == null) return "–"
-        val v = tempValue(c).roundToInt()
+        val v = tempInt(c)
         return when {
             v > 0 -> "+$v°"
             v < 0 -> "$v°"
@@ -47,7 +47,7 @@ class Units(
     /** "+2°C" */
     fun tempSignedUnit(c: Double?): String {
         if (c == null) return "–"
-        val v = tempValue(c).roundToInt()
+        val v = tempInt(c)
         val sign = if (v > 0) "+" else ""
         return "$sign$v${temp.symbol}"
     }
@@ -85,6 +85,11 @@ class Units(
 
     companion object {
         fun from(s: AppSettings) = Units(s.tempUnit, s.windUnit, s.precipUnit, s.snowUnit)
+
+        fun roundHalfAway(v: Double): Int {
+            val r = kotlin.math.floor(abs(v) + 0.5).toInt()
+            return if (v < 0 && r != 0) -r else r
+        }
     }
 }
 

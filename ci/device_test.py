@@ -69,7 +69,7 @@ sh("adb wait-for-device", check=True)
 sh("adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
 sh("adb shell settings put global window_animation_scale 0")
 sh("adb logcat -c")
-sh("adb install -r -g apk/WetterApp-Android-1.0.0-debug.apk", check=True, timeout=300)
+sh("adb install -r -g apk/WetterApp-debug.apk", check=True, timeout=300)
 for p in ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"]:
     sh(f"adb shell pm grant {PKG} android.permission.{p}")
 # Standort: Garmisch-Partenkirchen
@@ -128,7 +128,7 @@ shot("30_offline")
 sh("adb shell svc wifi enable"); sh("adb shell svc data enable")
 
 # Update-Test: dieselbe APK erneut installieren (Daten müssen erhalten bleiben)
-sh("adb install -r apk/WetterApp-Android-1.0.0-debug.apk", timeout=300)
+sh("adb install -r apk/WetterApp-debug.apk", timeout=300)
 sh(f"adb shell monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(15)
 shot("31_after_update")
 

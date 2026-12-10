@@ -1,5 +1,9 @@
 package de.wetterapp.mobile.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -36,6 +40,13 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import de.wetterapp.mobile.ui.icons.AppIcons
+import de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled
 import de.wetterapp.mobile.ui.theme.WColors
 import de.wetterapp.mobile.ui.theme.WDims
 import de.wetterapp.mobile.ui.theme.WType
@@ -95,6 +107,25 @@ fun CardHeader(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
     }
 }
 
+/**
+ * Sanftes Einblenden beim ersten Erscheinen (leicht von unten, zeitversetzt nach [index]).
+ * Wird pro Element nur einmal abgespielt und entfällt, wenn Animationen aus sind.
+ */
+@Composable
+fun Modifier.appear(index: Int): Modifier {
+    if (!LocalAnimationsEnabled.current) return this
+    var shown by rememberSaveable { mutableStateOf(false) }
+    val p by animateFloatAsState(
+        if (shown) 1f else 0f,
+        tween(480, delayMillis = 70 * index, easing = FastOutSlowInEasing), label = "appear",
+    )
+    LaunchedEffect(Unit) { shown = true }
+    return this.graphicsLayer {
+        alpha = p
+        translationY = (1f - p) * 22.dp.toPx()
+    }
+}
+
 /** Interpoliert eine Farbskala (z. B. Pollen grün→rot) an Position [t] ∈ 0..1. */
 fun scaleColor(colors: List<Color>, t: Float): Color {
     if (colors.isEmpty()) return Color.White
@@ -106,6 +137,13 @@ fun scaleColor(colors: List<Color>, t: Float): Color {
 /** Farbbalken mit Marker (Pollen-/Luftqualitätsskala). [position] 0..1, null = kein Marker. */
 @Composable
 fun ScaleBar(colors: List<Color>, position: Float?, modifier: Modifier = Modifier, height: Dp = 7.dp) {
+    // Marker gleitet beim Erscheinen von links an seine Position.
+    val animate = LocalAnimationsEnabled.current
+    val anim = remember { Animatable(if (animate) 0f else (position ?: 0f)) }
+    LaunchedEffect(position, animate) {
+        if (position == null) return@LaunchedEffect
+        if (animate) anim.animateTo(position, tween(900, easing = FastOutSlowInEasing)) else anim.snapTo(position)
+    }
     Canvas(modifier.fillMaxWidth().height(height + 8.dp)) {
         val barH = height.toPx()
         val top = (size.height - barH) / 2
@@ -114,7 +152,7 @@ fun ScaleBar(colors: List<Color>, position: Float?, modifier: Modifier = Modifie
             cornerRadius = CornerRadius(barH / 2),
         )
         if (position != null) {
-            val x = (position.coerceIn(0f, 1f) * size.width).coerceIn(3.dp.toPx(), size.width - 3.dp.toPx())
+            val x = (anim.value.coerceIn(0f, 1f) * size.width).coerceIn(3.dp.toPx(), size.width - 3.dp.toPx())
             val mw = 4.5.dp.toPx()
             drawRoundRect(Color(0xFF0E1A2B), Offset(x - mw / 2 - 1.5.dp.toPx(), 0f), Size(mw + 3.dp.toPx(), size.height), CornerRadius(3.dp.toPx()))
             drawRoundRect(Color.White, Offset(x - mw / 2, 1.5.dp.toPx()), Size(mw, size.height - 3.dp.toPx()), CornerRadius(2.dp.toPx()))
@@ -131,6 +169,7 @@ fun TempRangeBar(
     globalMax: Double,
     modifier: Modifier = Modifier,
     current: Double? = null,
+    progress: Float = 1f,
 ) {
     Canvas(modifier.height(10.dp)) {
         val h = 5.dp.toPx()
@@ -139,15 +178,19 @@ fun TempRangeBar(
         if (min == null || max == null) return@Canvas
         val span = (globalMax - globalMin).takeIf { it > 0.1 } ?: 1.0
         fun pos(v: Double) = ((v - globalMin) / span).toFloat().coerceIn(0f, 1f)
-        val x0 = pos(min) * size.width
-        val x1 = (pos(max) * size.width).coerceAtLeast(x0 + h)
+        // Balken wächst beim Erscheinen aus seiner Mitte heraus auf volle Breite.
+        val fullX0 = pos(min) * size.width
+        val fullX1 = (pos(max) * size.width).coerceAtLeast(fullX0 + h)
+        val mid = (fullX0 + fullX1) / 2f
+        val x0 = mid - (mid - fullX0) * progress
+        val x1 = (mid + (fullX1 - mid) * progress).coerceAtLeast(x0 + h * progress.coerceAtLeast(0.01f))
         // Farben nach absoluter Temperatur: -10 °C blau … +30 °C orange
         fun tempColor(t: Double) = scaleColor(WColors.TempScale, ((t + 10.0) / 40.0).toFloat())
         drawRoundRect(
             Brush.horizontalGradient(listOf(tempColor(min), tempColor((min + max) / 2), tempColor(max)), startX = x0, endX = x1),
             Offset(x0, top), Size(x1 - x0, h), CornerRadius(h / 2),
         )
-        if (current != null) {
+        if (current != null && progress > 0.95f) {
             val cx = pos(current) * size.width
             drawCircle(Color(0xFF0E1A2B), size.height * 0.5f, Offset(cx, size.height / 2))
             drawCircle(Color.White, size.height * 0.36f, Offset(cx, size.height / 2))

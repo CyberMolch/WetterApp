@@ -105,12 +105,15 @@ class DomainTest {
     @Test
     fun unitsAndFormatting() {
         val u = Units(temp = TempUnit.CELSIUS, wind = WindUnit.KMH)
-        assertEquals("-1.5°C", u.tempPrecise(-1.5))
+        assertEquals("-2°C", u.tempPrecise(-1.5))
+        assertEquals("4°C", u.tempPrecise(3.7))
+        assertEquals("0°C", u.tempPrecise(-0.4))
+        assertEquals("3°C", u.tempPrecise(2.5))
         assertEquals("+2°", u.tempSigned(2.2))
         assertEquals("0°", u.tempSigned(-0.2))
         assertEquals("+2°C", u.tempSignedUnit(2.0))
         val f = Units(temp = TempUnit.FAHRENHEIT, wind = WindUnit.KNOTS)
-        assertEquals("32.0°F", f.tempPrecise(0.0))
+        assertEquals("32°F", f.tempPrecise(0.0))
         assertEquals("10 kn", f.windSpeed(18.52))
         assertEquals("NW", Geo.compass(315.0))
         assertEquals("N", Geo.compass(359.0))

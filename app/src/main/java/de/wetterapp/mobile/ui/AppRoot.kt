@@ -4,6 +4,14 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -136,8 +144,25 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
         }
     }
 
+    // Animationen nur, wenn in der App aktiviert und nicht systemweit abgeschaltet.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val systemAnimations = remember {
+        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }
+    val animations = settings.animations && systemAnimations
+    androidx.compose.runtime.CompositionLocalProvider(de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled provides animations) {
     Box(Modifier.fillMaxSize().background(WColors.background)) {
-        NavHost(nav, startDestination = Routes.HOME, modifier = Modifier.fillMaxSize()) {
+        NavHost(
+            nav, startDestination = Routes.HOME, modifier = Modifier.fillMaxSize(),
+            enterTransition = {
+                if (animations) fadeIn(tween(260)) + scaleIn(tween(260), initialScale = 0.97f) else fadeIn(tween(0))
+            },
+            exitTransition = { if (animations) fadeOut(tween(200)) else fadeOut(tween(0)) },
+            popEnterTransition = { if (animations) fadeIn(tween(260)) else fadeIn(tween(0)) },
+            popExitTransition = {
+                if (animations) fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.97f) else fadeOut(tween(0))
+            },
+        ) {
             composable(Routes.HOME) {
                 HomeScreen(
                     vm = vm,
@@ -196,7 +221,12 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
         }
 
         val showBar = currentRoute in tabs.map { it.route } && !(fullscreen && currentRoute == Routes.RADAR)
-        AnimatedVisibility(showBar, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
+        AnimatedVisibility(
+            showBar,
+            enter = slideInVertically(tween(280)) { it } + fadeIn(),
+            exit = slideOutVertically(tween(220)) { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
             BottomBar(currentRoute) { nav.navigateTab(it) }
         }
 
@@ -211,6 +241,7 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
                 },
             )
         }
+    }
     }
 }
 
@@ -238,18 +269,20 @@ private fun BottomBar(currentRoute: String?, onSelect: (String) -> Unit) {
     ) {
         tabs.forEach { tab ->
             val selected = currentRoute == tab.route
+            // Weicher Übergang des aktiven Reiters (Hintergrund, Leuchtkante, Farbe)
+            val sel by animateFloatAsState(if (selected) 1f else 0f, tween(260), label = "tab")
+            val tint by animateColorAsState(if (selected) WColors.Accent else WColors.NavUnselected, tween(260), label = "tint")
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .then(
-                        if (selected) Modifier
-                            .background(Brush.verticalGradient(listOf(WColors.NavSelectedTop, WColors.NavSelectedBottom)))
-                            .drawBehind {
-                                drawLine(WColors.NavIndicator, Offset(0f, 1f), Offset(size.width, 1f), 2.5.dp.toPx())
-                            }
-                        else Modifier,
-                    )
+                    .drawBehind {
+                        if (sel > 0f) {
+                            drawRect(Brush.verticalGradient(listOf(WColors.NavSelectedTop, WColors.NavSelectedBottom)), alpha = sel)
+                            val inset = size.width * (1f - sel) / 2f
+                            drawLine(WColors.NavIndicator, Offset(inset, 1f), Offset(size.width - inset, 1f), 2.5.dp.toPx())
+                        }
+                    }
                     .semantics {
                         this.selected = selected
                         contentDescription = tab.label
@@ -261,12 +294,16 @@ private fun BottomBar(currentRoute: String?, onSelect: (String) -> Unit) {
                 if (tab.route == Routes.HOME && selected) {
                     de.wetterapp.mobile.ui.components.WeatherGlyph(
                         de.wetterapp.mobile.domain.WeatherCondition.PARTLY_CLOUDY, true, 24.dp,
+                        Modifier.graphicsLayer { scaleX = 0.85f + 0.15f * sel; scaleY = 0.85f + 0.15f * sel },
                     )
                 } else {
-                    Icon(tab.icon, null, tint = if (selected) WColors.Accent else WColors.NavUnselected, modifier = Modifier.size(22.dp))
+                    Icon(
+                        tab.icon, null, tint = tint,
+                        modifier = Modifier.size(22.dp).graphicsLayer { scaleX = 1f + 0.08f * sel; scaleY = 1f + 0.08f * sel },
+                    )
                 }
                 Spacer(Modifier.height(3.dp))
-                Text(tab.label, style = WType.NavLabel.copy(color = if (selected) WColors.Accent else WColors.NavUnselected))
+                Text(tab.label, style = WType.NavLabel.copy(color = tint))
             }
         }
     }

@@ -34,11 +34,29 @@ time.sleep(10)
 tap("Standort freigeben")
 time.sleep(35)
 sh(f"adb exec-out screencap -p > {OUT}/40_release_home.png")
+# Koordinaten der Reiter merken (UI-Dump funktioniert nur ohne Daueranimationen)
+xml = sh("adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml", timeout=90)
+coords = {}
+for t in ["Radar", "Schnee", "Pollen", "Mehr"]:
+    m = re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % t, xml)
+    if m:
+        x1, y1, x2, y2 = map(int, m.groups()); coords[t] = ((x1 + x2) // 2, (y1 + y2) // 2)
+print("Reiter:", coords)
+# Animationen systemweit einschalten und App neu starten → Wettereffekte laufen
+for k in ["animator_duration_scale", "transition_animation_scale", "window_animation_scale"]:
+    sh(f"adb shell settings put global {k} 1")
+sh(f"adb shell am force-stop {PKG}")
+sh(f"adb shell monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
+time.sleep(1.2); sh(f"adb exec-out screencap -p > {OUT}/46_anim_start_a.png")
+time.sleep(0.6); sh(f"adb exec-out screencap -p > {OUT}/46_anim_start_b.png")
+time.sleep(12)
+sh(f"adb exec-out screencap -p > {OUT}/47_anim_home_a.png")
+time.sleep(0.7)
+sh(f"adb exec-out screencap -p > {OUT}/47_anim_home_b.png")
 for i, t in enumerate(["Radar", "Schnee", "Pollen", "Mehr"], start=41):
-    if tap(t):
-        time.sleep(12); sh(f"adb exec-out screencap -p > {OUT}/{i}_release_{t.lower()}.png")
-if tap("Einstellungen"):
-    time.sleep(5); sh(f"adb exec-out screencap -p > {OUT}/45_release_settings.png")
+    if t in coords:
+        sh(f"adb shell input tap {coords[t][0]} {coords[t][1]}")
+        time.sleep(10); sh(f"adb exec-out screencap -p > {OUT}/{i}_release_{t.lower()}.png")
 crash = sh("adb logcat -d -b crash", timeout=60)
 open(f"{OUT}/crash.txt", "w").write(crash)
 open(f"{OUT}/app-log.txt", "w").write(sh("adb logcat -d -v time -s WetterApp:V AndroidRuntime:E", timeout=120)[-100000:])

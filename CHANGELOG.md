@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 (versionCode 2) – 2026-12-10
+
+- Temperaturen werden auf ganze Grad gerundet angezeigt (z. B. „4°C“ statt „3.7°C“; ±0,5 wird vom Nullpunkt weg gerundet)
+- Animationen und Wettereffekte: fallender Schnee und Regen, schwebende Wolken, sanft glühende Sonne, Blitze bei Gewitter, ziehender Nebel
+- Stündliche Temperaturkurve zeichnet sich ein, Temperaturbalken der Mehrtagesvorhersage wachsen, Pollenmarker gleitet an seine Position
+- Karten der Startseite blenden zeitversetzt ein, Temperaturwechsel wird animiert, pulsierender „Live“-Punkt
+- Weiche Seitenübergänge und animierte Navigationsleiste
+- Neue Einstellung „Animationen & Wettereffekte“ (folgt zusätzlich der Android-Einstellung „Animationen entfernen“)
+
 ## 1.0.0 (versionCode 1) – 2026-12-10
 
 Erste Version.

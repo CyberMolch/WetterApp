@@ -49,6 +49,7 @@ class SettingsRepository(private val context: Context) {
         val gpsPlace = stringPreferencesKey("gps_place_json")
         val notifiedAlerts = stringSetPreferencesKey("notified_alert_ids")
         val pollenNotifiedDay = stringPreferencesKey("pollen_notified_day")
+        val animations = booleanPreferencesKey("animations")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -73,6 +74,7 @@ class SettingsRepository(private val context: Context) {
             mapStyle = enumOr(p[K.mapStyle], MapStyle.STANDARD),
             selectedPlaceId = p[K.selected],
             onboardingDone = p[K.onboarding] ?: false,
+            animations = p[K.animations] ?: true,
         )
     }
 
@@ -107,6 +109,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSnowUnit(v: SnowUnit) = context.dataStore.edit { it[K.snow] = v.name }
     suspend fun setUseDeviceLocation(v: Boolean) = context.dataStore.edit { it[K.useGps] = v }
     suspend fun setMapStyle(v: MapStyle) = context.dataStore.edit { it[K.mapStyle] = v.name }
+    suspend fun setAnimations(v: Boolean) = context.dataStore.edit { it[K.animations] = v }
     suspend fun setOnboardingDone() = context.dataStore.edit { it[K.onboarding] = true }
 
     suspend fun setTile(tile: DashboardTile, visible: Boolean) = context.dataStore.edit { p ->

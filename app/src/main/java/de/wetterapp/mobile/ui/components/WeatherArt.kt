@@ -1,6 +1,13 @@
 package de.wetterapp.mobile.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -13,10 +20,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.wetterapp.mobile.domain.WeatherCondition
 import de.wetterapp.mobile.domain.WeatherCondition.*
+import de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -33,10 +42,36 @@ private val CloudDarkBottom = Color(0xFF63778D)
 private val SnowColor = Color(0xFFEAF5FF)
 private val RainColor = Color(0xFF6FC3F7)
 
-/** Große Hauptgrafik (Hero). */
+/**
+ * Große Hauptgrafik (Hero). Bei aktivierten Animationen schwebt die Wolke leicht,
+ * Schnee und Regen fallen, die Sonne glüht sanft und Gewitter blitzen.
+ */
 @Composable
 fun WeatherArt(condition: WeatherCondition, isDay: Boolean, modifier: Modifier = Modifier) {
+    val animate = LocalAnimationsEnabled.current
+    val transition = rememberInfiniteTransition(label = "wetter")
+    // Fallbewegung (0..1), schwebende Wolke (-1..1), pulsierendes Glühen (0..1)
+    val fall = if (animate) transition.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(if (condition.isSnowy) 5200 else 1500, easing = LinearEasing)), label = "fall",
+    ) else null
+    val bob = if (animate) transition.animateFloat(
+        -1f, 1f, infiniteRepeatable(tween(3600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob",
+    ) else null
+    val glow = if (animate) transition.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(4200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow",
+    ) else null
+    val flash = if (animate && (condition == THUNDERSTORM || condition == HAIL)) transition.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "flash",
+    ) else null
+    val drift = if (animate && condition == FOG) transition.animateFloat(
+        -1f, 1f, infiniteRepeatable(tween(6000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift",
+    ) else null
+
     Canvas(modifier) {
+        // Animationswerte werden erst beim Zeichnen gelesen → nur Neuzeichnen, keine Recomposition.
+        val phase = fall?.value ?: 0.35f
+        val b = bob?.value ?: 0f
+        val pulse = 1f + 0.06f * ((glow?.value ?: 0.5f) - 0.5f)
         val w = size.width
         val h = size.height
         val showSun = condition in listOf(CLEAR, MOSTLY_CLEAR, PARTLY_CLOUDY, SNOW_LIGHT, SNOW_SHOWERS, RAIN_SHOWERS, RAIN_LIGHT, DRIZZLE)
@@ -44,41 +79,56 @@ fun WeatherArt(condition: WeatherCondition, isDay: Boolean, modifier: Modifier =
         val dark = condition in listOf(RAIN_HEAVY, THUNDERSTORM, HAIL, SNOW_HEAVY, FREEZING_RAIN, OVERCAST)
 
         if (!cloudy) {
-            if (isDay) drawSun(Offset(w * 0.5f, h * 0.45f), w * 0.2f, glow = w * 0.48f)
-            else drawMoon(Offset(w * 0.5f, h * 0.45f), w * 0.2f)
+            if (isDay) drawSun(Offset(w * 0.5f, h * 0.45f), w * 0.2f, glow = w * 0.48f * pulse)
+            else drawMoon(Offset(w * 0.5f, h * 0.45f + b * h * 0.01f), w * 0.2f)
             return@Canvas
         }
         if (showSun) {
-            if (isDay) drawSun(Offset(w * 0.66f, h * 0.32f), w * 0.15f, glow = w * 0.36f)
+            if (isDay) drawSun(Offset(w * 0.66f, h * 0.32f), w * 0.15f, glow = w * 0.36f * pulse)
             else drawMoon(Offset(w * 0.68f, h * 0.30f), w * 0.13f)
         }
         val cloudCenter = Offset(w * 0.47f, h * 0.43f)
         val cw = w * 0.84f
+        val dy = b * h * 0.018f
         if (condition == FOG) {
-            drawCloud(cloudCenter.copy(y = h * 0.36f), cw * 0.85f, darkCloud = false)
-            drawFog(w, h)
+            translate(top = dy) { drawCloud(cloudCenter.copy(y = h * 0.36f), cw * 0.85f, darkCloud = false) }
+            drawFog(w, h, (drift?.value ?: 0f) * w * 0.04f)
             return@Canvas
         }
-        if (condition == OVERCAST || condition == CLOUDY) {
-            drawCloud(Offset(w * 0.62f, h * 0.36f), cw * 0.62f, darkCloud = true, alpha = 0.85f)
-        }
-        drawCloud(cloudCenter, cw, darkCloud = dark)
-
-        val base = h * 0.62f
+        // Niederschlag hinter der Wolke beginnen lassen
+        val base = h * 0.6f
         when {
-            condition.isSnowy -> drawSnowfall(w, base, h, heavy = condition == SNOW_HEAVY || condition == SNOW)
+            condition.isSnowy -> drawSnowfall(w, base, h, heavy = condition == SNOW_HEAVY || condition == SNOW, phase = phase)
             condition == SLEET -> {
-                drawRain(w, base, h, count = 3)
-                drawSnowfall(w, base, h, heavy = false, offset = 0.5f)
+                drawRain(w, base, h, count = 3, phase = phase)
+                drawSnowfall(w, base, h, heavy = false, offset = 0.5f, phase = phase)
             }
             condition == THUNDERSTORM || condition == HAIL -> {
-                drawRain(w, base, h, count = 4)
-                drawBolt(Offset(w * 0.5f, base), h * 0.32f)
-                if (condition == HAIL) drawHail(w, base, h)
+                drawRain(w, base, h, count = 4, phase = phase)
+                if (condition == HAIL) drawHail(w, base, h, phase)
             }
-            condition.isRainy -> drawRain(w, base, h, count = if (condition == RAIN_HEAVY) 7 else if (condition == RAIN) 5 else 3)
+            condition.isRainy -> drawRain(w, base, h, count = if (condition == RAIN_HEAVY) 7 else if (condition == RAIN) 5 else 3, phase = phase)
             condition == WIND -> drawWindLines(w, h)
             else -> Unit
+        }
+        translate(top = dy) {
+            if (condition == OVERCAST || condition == CLOUDY) {
+                drawCloud(Offset(w * 0.62f, h * 0.36f - dy * 0.6f), cw * 0.62f, darkCloud = true, alpha = 0.85f)
+            }
+            drawCloud(cloudCenter, cw, darkCloud = dark)
+        }
+        if (condition == THUNDERSTORM || condition == HAIL) {
+            // Kurzes, doppeltes Aufblitzen alle 4 s (ohne Animation dauerhaft sichtbar)
+            val f = flash?.value
+            val boltAlpha = when {
+                f == null -> 1f
+                f < 0.05f || f in 0.09f..0.13f -> 1f
+                else -> 0f
+            }
+            if (boltAlpha > 0f) {
+                drawBolt(Offset(w * 0.5f, base + dy), h * 0.32f, boltAlpha)
+                if (f != null) drawCircle(Color.White.copy(alpha = 0.10f), w * 0.5f, Offset(w * 0.5f, h * 0.4f))
+            }
         }
     }
 }
@@ -220,43 +270,52 @@ fun DrawScope.drawFlake(c: Offset, r: Float, color: Color, stroke: Float) {
     }
 }
 
-private fun DrawScope.drawSnowfall(w: Float, top: Float, h: Float, heavy: Boolean, offset: Float = 0f) {
+/** Sanftes Ein- und Ausblenden am oberen/unteren Rand der Fallstrecke. */
+private fun fade(p: Float): Float = (p / 0.15f).coerceIn(0f, 1f) * ((1f - p) / 0.3f).coerceIn(0f, 1f)
+
+private fun DrawScope.drawSnowfall(w: Float, top: Float, h: Float, heavy: Boolean, offset: Float = 0f, phase: Float = 0.35f) {
     val flakes = listOf(
-        Triple(0.28f, 0.10f, 0.075f), Triple(0.52f, 0.17f, 0.08f), Triple(0.73f, 0.06f, 0.065f),
-        Triple(0.40f, 0.33f, 0.065f), Triple(0.62f, 0.36f, 0.05f),
-    ).let { if (heavy) it + listOf(Triple(0.18f, 0.3f, 0.055f), Triple(0.84f, 0.26f, 0.05f)) else it }
+        Triple(0.28f, 0.10f, 0.075f), Triple(0.52f, 0.37f, 0.08f), Triple(0.73f, 0.66f, 0.065f),
+        Triple(0.40f, 0.83f, 0.065f), Triple(0.62f, 0.18f, 0.05f),
+    ).let { if (heavy) it + listOf(Triple(0.18f, 0.55f, 0.055f), Triple(0.84f, 0.26f, 0.05f)) else it }
     val span = h - top
-    for ((fx, fy, fr) in flakes) {
-        val x = w * ((fx + offset * 0.1f) % 1f)
-        drawFlake(Offset(x, top + span * fy * 1.6f), w * fr, SnowColor, w * 0.011f)
+    flakes.forEachIndexed { i, (fx, fy, fr) ->
+        val p = (fy + phase + offset) % 1f
+        val sway = sin((p * 2f * PI.toFloat()) + i) * w * 0.025f
+        val x = w * fx + sway
+        drawFlake(Offset(x, top + span * p), w * fr, SnowColor.copy(alpha = fade(p)), w * 0.011f)
     }
-    val dots = listOf(0.2f to 0.05f, 0.35f to 0.22f, 0.46f to 0.45f, 0.58f to 0.08f, 0.66f to 0.52f, 0.8f to 0.4f, 0.24f to 0.5f, 0.86f to 0.12f)
-    for ((dx, dy) in dots) {
-        drawCircle(Color(0xCCDDEBFA), w * 0.012f, Offset(w * dx, top + span * dy * 1.5f))
+    val dots = listOf(0.2f to 0.05f, 0.35f to 0.22f, 0.46f to 0.45f, 0.58f to 0.68f, 0.66f to 0.92f, 0.8f to 0.4f, 0.24f to 0.75f, 0.86f to 0.12f)
+    dots.forEachIndexed { i, (dx, dy) ->
+        val p = (dy + phase * 1.35f + offset) % 1f
+        drawCircle(Color(0xFFDDEBFA).copy(alpha = 0.8f * fade(p)), w * 0.012f, Offset(w * dx + sin(p * 6f + i) * w * 0.01f, top + span * p))
     }
 }
 
-private fun DrawScope.drawRain(w: Float, top: Float, h: Float, count: Int) {
+private fun DrawScope.drawRain(w: Float, top: Float, h: Float, count: Int, phase: Float = 0.35f) {
     val span = h - top
+    val len = span * 0.26f
     for (i in 0 until count) {
         val fx = 0.25f + i * (0.5f / (count - 1).coerceAtLeast(1))
-        val y0 = top + span * (0.1f + (i % 2) * 0.18f)
-        val len = span * 0.28f
+        val p = ((i * 0.37f) % 1f + phase) % 1f
+        val y0 = top + (span - len) * p
+        val a = fade(p)
         drawLine(
-            Brush.verticalGradient(listOf(Color(0x006FC3F7), RainColor), startY = y0, endY = y0 + len),
-            Offset(w * fx + len * 0.18f, y0), Offset(w * fx, y0 + len), w * 0.022f, StrokeCap.Round,
+            Brush.verticalGradient(listOf(RainColor.copy(alpha = 0f), RainColor.copy(alpha = a)), startY = y0, endY = y0 + len),
+            Offset(w * fx + len * 0.18f - p * len * 0.18f, y0), Offset(w * fx - p * len * 0.18f, y0 + len), w * 0.022f, StrokeCap.Round,
         )
     }
 }
 
-private fun DrawScope.drawHail(w: Float, top: Float, h: Float) {
+private fun DrawScope.drawHail(w: Float, top: Float, h: Float, phase: Float = 0.35f) {
     val span = h - top
-    listOf(0.32f to 0.55f, 0.6f to 0.7f, 0.72f to 0.45f).forEach { (fx, fy) ->
-        drawCircle(Color(0xFFE6F2FF), w * 0.025f, Offset(w * fx, top + span * fy))
+    listOf(0.32f to 0.55f, 0.6f to 0.1f, 0.72f to 0.8f).forEach { (fx, fy) ->
+        val p = (fy + phase) % 1f
+        drawCircle(Color(0xFFE6F2FF).copy(alpha = fade(p)), w * 0.025f, Offset(w * fx, top + span * p))
     }
 }
 
-private fun DrawScope.drawBolt(top: Offset, len: Float) {
+private fun DrawScope.drawBolt(top: Offset, len: Float, alpha: Float = 1f) {
     val p = Path().apply {
         moveTo(top.x + len * 0.08f, top.y)
         lineTo(top.x - len * 0.22f, top.y + len * 0.55f)
@@ -267,13 +326,14 @@ private fun DrawScope.drawBolt(top: Offset, len: Float) {
         lineTo(top.x + len * 0.22f, top.y)
         close()
     }
-    drawPath(p, Brush.verticalGradient(listOf(Color(0xFFFFF1A8), Color(0xFFF7B731)), startY = top.y, endY = top.y + len))
+    drawPath(p, Brush.verticalGradient(listOf(Color(0xFFFFF1A8), Color(0xFFF7B731)), startY = top.y, endY = top.y + len), alpha = alpha)
 }
 
-private fun DrawScope.drawFog(w: Float, h: Float) {
+private fun DrawScope.drawFog(w: Float, h: Float, shift: Float = 0f) {
     for (i in 0..3) {
         val y = h * (0.62f + i * 0.09f)
-        drawLine(Color(0xB3D6DFEA), Offset(w * (0.12f + i * 0.05f), y), Offset(w * (0.86f - i * 0.03f), y), h * 0.035f, StrokeCap.Round)
+        val dx = if (i % 2 == 0) shift else -shift
+        drawLine(Color(0xB3D6DFEA), Offset(w * (0.12f + i * 0.05f) + dx, y), Offset(w * (0.86f - i * 0.03f) + dx, y), h * 0.035f, StrokeCap.Round)
     }
 }
 

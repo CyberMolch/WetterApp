@@ -85,4 +85,5 @@ data class AppSettings(
     val mapStyle: MapStyle = MapStyle.STANDARD,
     val selectedPlaceId: String? = null,
     val onboardingDone: Boolean = false,
+    val animations: Boolean = true,
 )

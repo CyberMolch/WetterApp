@@ -114,6 +114,11 @@ private val licenses = listOf(
 
 private val changelog = listOf(
     Block(
+        "1.1.0 (versionCode 2)",
+        "Temperaturen in ganzen Grad. Animationen und Wettereffekte (fallender Schnee/Regen, schwebende Wolken, Blitze, Nebel), " +
+            "animierte Temperaturkurve und -balken, weiche Übergänge. Abschaltbar unter Einstellungen → Darstellung.",
+    ),
+    Block(
         "1.0.0 (versionCode 1)",
         "Erste Version: Startseite nach Designvorlage, stündliche/7-14-Tage-Vorhersage mit Diagrammen, interaktives Radar (DWD/RainViewer) " +
             "mit Animation und Zeitleiste, Schnee & Wintersport (Modell), Pollenflug (DWD/CAMS), Luftqualität (EAQI), Sonne & Mond, " +

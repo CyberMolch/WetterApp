@@ -148,6 +148,10 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onNavigate: (String) -
         item {
             ScreenCard {
                 Text("Die Gestaltung nach Referenzvorlage ist die Standarddarstellung.", style = WType.Caption)
+                SwitchRow(
+                    "Animationen & Wettereffekte", s.animations, { on -> vm.updateSettings { it.setAnimations(on) } },
+                    subtitle = "Fallender Schnee/Regen, schwebende Wolken, animierte Kurven. Folgt auch der Android-Einstellung „Animationen entfernen“.",
+                )
                 Text("Dashboard-Kacheln", style = WType.CardHeader, modifier = Modifier.padding(top = 8.dp))
                 DashboardTile.entries.forEach { t ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

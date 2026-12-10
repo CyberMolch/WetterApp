@@ -87,6 +87,9 @@ object WColors {
         )
 }
 
+/** Animationen aktiv? (Einstellung der App und Systemeinstellung „Animationen entfernen“). */
+val LocalAnimationsEnabled = androidx.compose.runtime.staticCompositionLocalOf { true }
+
 object WDims {
     val ScreenPadding = 14.dp
     val CardRadius = 16.dp

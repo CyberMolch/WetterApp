@@ -1,5 +1,18 @@
 package de.wetterapp.mobile.ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +49,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -47,6 +61,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.SpanStyle
@@ -91,6 +107,8 @@ import de.wetterapp.mobile.ui.components.ThinDivider
 import de.wetterapp.mobile.ui.components.VerticalDivider
 import de.wetterapp.mobile.ui.components.WeatherArt
 import de.wetterapp.mobile.ui.components.WeatherGlyph
+import de.wetterapp.mobile.ui.components.appear
+import de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled
 import de.wetterapp.mobile.ui.components.scaleColor
 import de.wetterapp.mobile.ui.icons.AppIcons
 import de.wetterapp.mobile.ui.radar.RadarPreview
@@ -172,13 +190,13 @@ fun HomeScreen(
                 if (weather == null) {
                     if (state.weather.loading || state.weather.error == null) item { LoadingBox(text = "Lade Wetterdaten für ${place.name} …") }
                 } else {
-                    item { Hero(weather, units, now) }
+                    item { Box(Modifier.appear(0)) { Hero(weather, units, now) } }
                     val tiles = settings.tiles
-                    if (DashboardTile.HOURLY in tiles) item { HourlyCard(weather, units, now, onForecast) }
+                    if (DashboardTile.HOURLY in tiles) item { Box(Modifier.appear(1)) { HourlyCard(weather, units, now, onForecast) } }
                     if (DashboardTile.RADAR_SNOW in tiles) {
                         item {
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding).height(118.dp),
+                                Modifier.appear(2).fillMaxWidth().padding(horizontal = WDims.ScreenPadding).height(118.dp),
                                 horizontalArrangement = Arrangement.spacedBy(WDims.CardGap),
                             ) {
                                 RadarCard(state, weather, Modifier.weight(1f).fillMaxHeight(), onRadar)
@@ -186,9 +204,9 @@ fun HomeScreen(
                             }
                         }
                     }
-                    if (DashboardTile.POLLEN in tiles) item { PollenCard(state, onPollen) }
-                    if (DashboardTile.DAILY in tiles) item { DailyCard(weather, units, onForecast, onDay) }
-                    if (DashboardTile.DETAILS in tiles) item { DetailStrip(weather, state, units, now, onForecast, onAstro, onAir) }
+                    if (DashboardTile.POLLEN in tiles) item { Box(Modifier.appear(3)) { PollenCard(state, onPollen) } }
+                    if (DashboardTile.DAILY in tiles) item { Box(Modifier.appear(4)) { DailyCard(weather, units, onForecast, onDay) } }
+                    if (DashboardTile.DETAILS in tiles) item { Box(Modifier.appear(5)) { DetailStrip(weather, state, units, now, onForecast, onAstro, onAir) } }
                     item { SourceFooter(weather, state) }
                 }
             }
@@ -352,7 +370,19 @@ private fun Hero(weather: WeatherData, units: Units, now: Long) {
             WeatherArt(condition, isDay, Modifier.width(artW).height(artW * 0.86f))
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
-                AutoText(units.tempPrecise(cur?.temperature ?: hour?.temperature), WType.Temperature, minSize = 34.sp)
+                val tempText = units.tempPrecise(cur?.temperature ?: hour?.temperature)
+                if (LocalAnimationsEnabled.current) {
+                    AnimatedContent(
+                        targetState = tempText,
+                        transitionSpec = {
+                            (slideInVertically(tween(380)) { it / 2 } + fadeIn(tween(380))) togetherWith
+                                (slideOutVertically(tween(300)) { -it / 2 } + fadeOut(tween(300)))
+                        },
+                        label = "temp",
+                    ) { t -> AutoText(t, WType.Temperature, minSize = 34.sp) }
+                } else {
+                    AutoText(tempText, WType.Temperature, minSize = 34.sp)
+                }
                 AutoText(condition.label, WType.Condition, minSize = 12.sp)
                 Spacer(Modifier.height(7.dp))
                 Pill {
@@ -418,6 +448,14 @@ private fun HourlyStrip(hours: List<HourlyPoint>, units: Units, tz: String) {
             val f = ((t - tMin) / (tMax - tMin)).toFloat()
             return 57.dp - (7.dp * f)
         }
+        val animate = LocalAnimationsEnabled.current
+        val draw = remember { Animatable(if (animate) 0f else 1f) }
+        LaunchedEffect(hours.firstOrNull()?.time, animate) {
+            if (animate) {
+                draw.snapTo(0f)
+                draw.animateTo(1f, tween(1100, delayMillis = 200, easing = FastOutSlowInEasing))
+            } else draw.snapTo(1f)
+        }
         Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             Box(Modifier.width(total).height(cellH)) {
                 hours.forEachIndexed { i, h ->
@@ -461,10 +499,22 @@ private fun HourlyStrip(hours: List<HourlyPoint>, units: Units, tz: String) {
                         Offset(cx, pointY(h.temperature).toPx())
                     }
                     pts.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-                    drawPath(path, WColors.Curve, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                    val progress = draw.value
+                    if (progress >= 0.999f) {
+                        drawPath(path, WColors.Curve, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                    } else {
+                        val measure = PathMeasure()
+                        measure.setPath(path, false)
+                        val partial = Path()
+                        measure.getSegment(0f, measure.length * progress, partial, true)
+                        drawPath(partial, WColors.Curve, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                    }
+                    val reach = (pts.lastOrNull()?.x ?: 0f) * progress + 1f
                     pts.forEach { p ->
-                        drawCircle(WColors.CurvePoint.copy(alpha = 0.3f), 5.dp.toPx(), p)
-                        drawCircle(WColors.CurvePoint, 3.dp.toPx(), p)
+                        if (p.x <= reach) {
+                            drawCircle(WColors.CurvePoint.copy(alpha = 0.3f), 5.dp.toPx(), p)
+                            drawCircle(WColors.CurvePoint, 3.dp.toPx(), p)
+                        }
                     }
                 }
             }
@@ -494,7 +544,12 @@ private fun RadarCard(state: DashboardState, weather: WeatherData, modifier: Mod
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(WColors.LiveRed))
+                val liveAlpha = if (LocalAnimationsEnabled.current) {
+                    rememberInfiniteTransition(label = "live").animateFloat(
+                        0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "liveDot",
+                    ).value
+                } else 1f
+                Box(Modifier.size(6.dp).graphicsLayer { alpha = liveAlpha }.clip(CircleShape).background(WColors.LiveRed))
                 Spacer(Modifier.width(4.dp))
                 Text("Live", style = WType.Caption.copy(color = Color.White, fontSize = 10.sp))
             }
@@ -618,6 +673,11 @@ private fun DailyCard(weather: WeatherData, units: Units, onDetails: () -> Unit,
         Spacer(Modifier.height(4.dp))
         val gMin = days.mapNotNull { it.tempMin }.minOrNull() ?: 0.0
         val gMax = days.mapNotNull { it.tempMax }.maxOrNull() ?: 1.0
+        val animate = LocalAnimationsEnabled.current
+        val grow = remember { Animatable(if (animate) 0f else 1f) }
+        LaunchedEffect(days.firstOrNull()?.date, animate) {
+            if (animate) grow.animateTo(1f, tween(900, delayMillis = 350, easing = FastOutSlowInEasing)) else grow.snapTo(1f)
+        }
         days.forEachIndexed { i, d ->
             if (i > 0) ThinDivider()
             val isToday = i == 0 && Fmt.weekdayShort(d.date, weather.timezone) == "Heute"
@@ -638,6 +698,7 @@ private fun DailyCard(weather: WeatherData, units: Units, onDetails: () -> Unit,
                 TempRangeBar(
                     d.tempMin, d.tempMax, gMin, gMax, Modifier.width(82.dp),
                     current = if (isToday) weather.current?.temperature else null,
+                    progress = ((grow.value * 1.4f) - i * 0.06f).coerceIn(0f, 1f),
                 )
                 Spacer(Modifier.width(7.dp))
                 val hi = d.tempMax

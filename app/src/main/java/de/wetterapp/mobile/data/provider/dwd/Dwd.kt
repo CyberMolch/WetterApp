@@ -121,10 +121,11 @@ class DwdRadarProvider(private val client: OkHttpClient) : RadarProvider {
     override suspend fun timeline(): RadarTimeline {
         val now = Instant.now()
         // Capabilities können langsam sein – nach 6 s auf berechnete 5-Minuten-Zeitpunkte ausweichen.
-        val times: List<Instant> = withTimeoutOrNull(6_000) { runCatching { capabilityTimes() }.getOrNull() }
-            ?.takeIf { it.isNotEmpty() }
-            ?: fallbackTimes(now)
-        val latestPast = times.filter { !it.isAfter(now) }.maxOrNull() ?: times.min()
+        val caps = withTimeoutOrNull(8_000) { runCatching { capabilities() }.getOrNull() }
+        val times: List<Instant> = caps?.first?.takeIf { it.isNotEmpty() } ?: fallbackTimes(now)
+        // REFERENCE_TIME-Standardwert = letzte echte Radaranalyse; spätere Zeitpunkte sind Vorhersage.
+        val latestPast = caps?.second?.takeIf { r -> times.any { it == r } }
+            ?: times.filter { !it.isAfter(now) }.maxOrNull() ?: times.min()
         val past = (0..12).map { latestPast.minus(Duration.ofMinutes(10L * it)) }
             .filter { t -> times.any { it == t } || times.size < 3 }
             .sorted()
@@ -153,13 +154,15 @@ class DwdRadarProvider(private val client: OkHttpClient) : RadarProvider {
             "&layers=dwd:Niederschlagsradar&styles=&format=image/png&transparent=true" +
             "&srs=EPSG:3857&width=512&height=512&bbox={bbox-epsg-3857}&time=${t.truncatedTo(ChronoUnit.SECONDS)}"
 
-    private suspend fun capabilityTimes(): List<Instant> {
+    /** Zeitachse (TIME-Dimension) und letzte Analysezeit (REFERENCE_TIME-Default) aus den Capabilities. */
+    private suspend fun capabilities(): Pair<List<Instant>, Instant?> {
         val xml = Http.getString(client, CAPS)
         val dim = Regex("<Dimension[^>]*name=\"time\"[^>]*>([^<]+)</Dimension>", RegexOption.IGNORE_CASE).find(xml)
             ?.groupValues?.get(1)?.trim()
             ?: Regex("<Extent[^>]*name=\"time\"[^>]*>([^<]+)</Extent>", RegexOption.IGNORE_CASE).find(xml)?.groupValues?.get(1)?.trim()
-            ?: return emptyList()
-        return parseTimeDimension(dim)
+        val ref = Regex("<Dimension[^>]*name=\"REFERENCE_TIME\"[^>]*default=\"([^\"]+)\"", RegexOption.IGNORE_CASE).find(xml)
+            ?.groupValues?.get(1)?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        return (dim?.let { parseTimeDimension(it) } ?: emptyList()) to ref
     }
 
     private fun fallbackTimes(now: Instant): List<Instant> {

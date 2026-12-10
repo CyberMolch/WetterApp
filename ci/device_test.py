@@ -9,7 +9,7 @@ os.makedirs(OUT, exist_ok=True)
 
 def sh(cmd, check=False, timeout=120):
     print("$", cmd, flush=True)
-    r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(cmd, shell=True, capture_output=True, text=True, errors="replace", timeout=timeout)
     if r.stdout.strip(): print(r.stdout.strip()[:2000])
     if r.stderr.strip(): print(r.stderr.strip()[:2000])
     if check and r.returncode != 0: raise SystemExit(r.returncode)
@@ -38,8 +38,23 @@ def find(root, text, exact=True):
                 return ((x1 + x2) // 2, (y1 + y2) // 2)
     return None
 
+def dismiss_system_dialogs(root):
+    """Schließt ANR-/Systemdialoge des Emulators (z. B. 'Pixel Launcher isn't responding')."""
+    if root is None: return root
+    for label in ["Wait", "Warten", "OK"]:
+        for n in root.iter("node"):
+            if n.get("package") == "android" and n.get("text") == label:
+                m = re.findall(r"\d+", n.get("bounds", ""))
+                if len(m) == 4:
+                    x1, y1, x2, y2 = map(int, m)
+                    print(f"-- Systemdialog geschlossen ({label})")
+                    sh(f"adb shell input tap {(x1+x2)//2} {(y1+y2)//2}")
+                    time.sleep(2)
+                    return dump("tmp")
+    return root
+
 def tap_text(text, exact=True, name=None):
-    root = dump("tmp")
+    root = dismiss_system_dialogs(dump("tmp"))
     pos = find(root, text, exact)
     if pos is None:
         print(f"!! '{text}' nicht gefunden"); return False
@@ -51,6 +66,7 @@ def crashed():
     return PKG in log and "FATAL" in log
 
 sh("adb wait-for-device", check=True)
+sh("adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
 sh("adb shell settings put global window_animation_scale 0")
 sh("adb logcat -c")
 sh("adb install -r -g apk/WetterApp-Android-1.0.0-debug.apk", check=True, timeout=300)
@@ -69,6 +85,7 @@ shot("01_start")
 dump("01_start")
 # Erneut versuchen, falls noch geladen wird
 time.sleep(15)
+root = dismiss_system_dialogs(dump("tmp"))
 shot("02_home")
 root = dump("02_home")
 sh("adb shell input swipe 540 1900 540 700 600"); time.sleep(3); shot("03_home_scrolled")

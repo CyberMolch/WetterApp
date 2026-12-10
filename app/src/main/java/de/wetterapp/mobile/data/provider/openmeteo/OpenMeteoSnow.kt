@@ -126,13 +126,13 @@ class Overpass(private val client: OkHttpClient) {
         "https://overpass.private.coffee/api/interpreter",
     )
 
-    /** Fragt die öffentlichen Overpass-Instanzen nacheinander ab (je max. 20 s). */
+    /** Fragt die öffentlichen Overpass-Instanzen nacheinander ab (je max. 12 s). */
     private suspend fun run(query: String): OverpassResponse {
         val data = URLEncoder.encode(query, "UTF-8")
         var last: Throwable? = null
         for (e in endpoints) {
             try {
-                val text = withTimeout(20_000) { Http.getString(client, "$e?data=$data") }
+                val text = withTimeout(12_000) { Http.getString(client, "$e?data=$data") }
                 return Http.json.decodeFromString(OverpassResponse.serializer(), text)
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException && t !is kotlinx.coroutines.TimeoutCancellationException) throw t

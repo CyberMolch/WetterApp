@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WetterApp</string>
+    <string name="channel_warnings">Unwetterwarnungen</string>
+    <string name="channel_warnings_desc">Amtliche Warnungen des Deutschen Wetterdienstes für deine Orte</string>
+    <string name="channel_pollen">Pollenflug</string>
+    <string name="channel_pollen_desc">Hinweise bei erhöhter Pollenbelastung</string>
+</resources>

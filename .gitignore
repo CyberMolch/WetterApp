@@ -1,0 +1,20 @@
+# Build
+.gradle/
+build/
+/app/build/
+/dist/
+/out/
+/apk/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+# Signatur – NIEMALS einchecken
+keystore.properties
+*.jks
+*.keystore
+*.p12
+signing/

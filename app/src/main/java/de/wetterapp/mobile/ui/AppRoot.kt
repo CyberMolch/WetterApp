@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -168,10 +169,10 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
             if (statusTop > 0f && currentRoute != Routes.RADAR) {
                 // Gleicher Verlauf wie der Bildschirmhintergrund (über die volle Größe berechnet), nur oben sichtbar
                 clipRect(bottom = statusTop) { drawRect(WColors.background) }
-                // Weicher Übergang unter der Statusleiste
+                // Dezente Schattenkante unter der Statusleiste (passt zu jedem Verlaufston)
                 drawRect(
                     Brush.verticalGradient(
-                        listOf(WColors.BgTopRight.copy(alpha = 0.55f), WColors.BgTopRight.copy(alpha = 0f)),
+                        listOf(Color(0x33050B16), Color(0x00050B16)),
                         startY = statusTop, endY = statusTop + fadePx,
                     ),
                     topLeft = Offset(0f, statusTop),

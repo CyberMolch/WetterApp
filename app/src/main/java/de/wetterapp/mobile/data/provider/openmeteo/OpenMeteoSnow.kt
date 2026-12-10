@@ -30,7 +30,9 @@ class OpenMeteoSnowProvider(private val client: OkHttpClient) : SnowProvider {
 
     override suspend fun fetch(place: Place): SnowData = coroutineScope {
         val valley = async { query(place.lat, place.lon, null) }
-        val peak = runCatching { overpass.highestPeak(place.lat, place.lon, 15_000) }.getOrNull()
+        val peak = runCatching { overpass.highestPeak(place.lat, place.lon, 15_000) }
+            .onFailure { android.util.Log.w("WetterApp", "Gipfelsuche fehlgeschlagen: ${it.message}") }
+            .getOrNull()
         val mountain = peak?.takeIf { it.elevation > (place.elevation ?: 0.0) + 300 }?.let { p ->
             async { runCatching { query(p.lat, p.lon, p.elevation) }.getOrNull() }
         }
@@ -144,7 +146,7 @@ class Overpass(private val client: OkHttpClient) {
     private fun OverpassElement.tag(key: String): String? = tags?.get(key)?.jsonPrimitive?.contentOrNull
 
     suspend fun highestPeak(lat: Double, lon: Double, radiusM: Int): MountainRef? {
-        val q = "[out:json][timeout:20];node[\"natural\"=\"peak\"][\"ele\"](around:$radiusM,$lat,$lon);out tags 300;"
+        val q = "[out:json][timeout:20];node[\"natural\"=\"peak\"][\"ele\"](around:$radiusM,$lat,$lon);out body 300;"
         return run(q).elements.mapNotNull { e ->
             val ele = e.tag("ele")?.replace(",", ".")?.filter { it.isDigit() || it == '.' }?.toDoubleOrNull()
             val la = e.lat

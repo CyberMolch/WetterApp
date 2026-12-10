@@ -53,7 +53,7 @@ fun LineChart(
     barMax: Double? = null,
     nowIndex: Int? = null,
     labelEvery: Int = 3,
-    valueFormatter: (Double) -> String = { String.format(java.util.Locale.GERMANY, "%.0f", it) },
+    valueFormatter: ((Double) -> String)? = null,
     yMinOverride: Double? = null,
     yMaxOverride: Double? = null,
 ) {
@@ -75,6 +75,8 @@ fun LineChart(
             val pad = (yMax - yMin) * 0.12
             if (yMinOverride == null) yMin -= pad
             if (yMaxOverride == null) yMax += pad
+            val decimals = if (yMax - yMin < 4.0) 1 else 0
+            val fmt: (Double) -> String = valueFormatter ?: { v -> String.format(java.util.Locale.GERMANY, "%.${decimals}f", v) }
             fun x(i: Int) = leftPad + w * i / (n - 1).toFloat()
             fun y(v: Double) = topPad + h * (1f - ((v - yMin) / (yMax - yMin)).toFloat())
 
@@ -83,7 +85,7 @@ fun LineChart(
                 val v = yMin + (yMax - yMin) * k / 3
                 val yy = y(v)
                 drawLine(WColors.Divider, Offset(leftPad, yy), Offset(size.width, yy), 1f)
-                val t = measurer.measure(valueFormatter(v), labelStyle)
+                val t = measurer.measure(fmt(v), labelStyle)
                 drawText(t, topLeft = Offset(0f, yy - t.size.height / 2f))
             }
             // Balken

@@ -225,11 +225,13 @@ private fun Header(state: DashboardState, now: Long, online: Boolean, onTitle: (
     val fetched = state.weather.fetchedAt
     val stale = state.weather.isStale(WeatherRepository.STALE_WEATHER, now)
     Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 14.dp, bottom = 10.dp)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(AppIcons.Pin, null, tint = WColors.Pin, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onTitle), verticalAlignment = Alignment.CenterVertically) {
+                // Die Unterzeile darf unter den Symbolen durchlaufen, der Titel nicht.
+                Row(Modifier.padding(end = 92.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onTitle), verticalAlignment = Alignment.CenterVertically) {
                     AutoText(place?.title ?: "Ort wählen", WType.Title, Modifier.weight(1f, fill = false), minSize = 13.sp)
                     Spacer(Modifier.width(4.dp))
                     Icon(AppIcons.ChevronDown, "Ort wechseln", tint = WColors.TextSecondary, modifier = Modifier.size(18.dp))
@@ -258,12 +260,14 @@ private fun Header(state: DashboardState, now: Long, online: Boolean, onTitle: (
                 AutoText(
                     sub, WType.Subtitle,
                     Modifier.clip(RoundedCornerShape(4.dp)).clickable(enabled = weather != null, onClick = onSource),
-                    minSize = 8.sp,
+                    minSize = 9.sp,
                 )
                 if (stale) {
                     Text("Daten veraltet – zum Aktualisieren nach unten ziehen", style = WType.Caption.copy(color = WColors.Sun))
                 }
             }
+          }
+          Row(Modifier.align(Alignment.TopEnd).offset(y = (-11).dp)) {
             IconCircleButton(AppIcons.Search, "Ort suchen", onSearch, size = 42.dp)
             Box {
                 IconCircleButton(AppIcons.Bell, "Unwetterwarnungen", onBell, size = 42.dp)
@@ -274,6 +278,7 @@ private fun Header(state: DashboardState, now: Long, online: Boolean, onTitle: (
                         .border(1.5.dp, WColors.BgTopRight, CircleShape),
                 )
             }
+          }
         }
         ThinDivider(color = WColors.HeaderDivider.copy(alpha = 0.7f))
     }

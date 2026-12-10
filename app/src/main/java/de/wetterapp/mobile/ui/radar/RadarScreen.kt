@@ -233,9 +233,8 @@ fun RadarScreen(vm: MainViewModel, fullscreen: Boolean, onToggleFullscreen: () -
                 if (t.frames.size > 1) {
                     Slider(
                         value = frameIndex.toFloat(),
-                        onValueChange = { playing = false; frameIndex = it.toInt().coerceIn(0, t.frames.lastIndex) },
+                        onValueChange = { playing = false; frameIndex = kotlin.math.round(it).toInt().coerceIn(0, t.frames.lastIndex) },
                         valueRange = 0f..t.frames.lastIndex.toFloat(),
-                        steps = (t.frames.size - 2).coerceAtLeast(0),
                         colors = SliderDefaults.colors(thumbColor = WColors.AccentLight, activeTrackColor = WColors.Accent, inactiveTrackColor = WColors.Track),
                     )
                     Row(Modifier.fillMaxWidth()) {
@@ -305,28 +304,28 @@ private fun MapButton(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
     }
 }
 
-/** Farblegende: DWD-Legende direkt vom WMS, für RainViewer eine beschriftete Näherung. */
+/**
+ * Farblegende: kompakte Leiste (Regen/Schnee leicht → stark). Für das DWD-Radar kann zusätzlich
+ * die offizielle Legende des WMS-Dienstes (mm/h-Klassen) eingeblendet werden.
+ */
 @Composable
 private fun RadarLegend(t: RadarTimeline) {
     val context = LocalContext.current
+    var showOfficial by remember { mutableStateOf(false) }
     val legend by produceState<ImageBitmap?>(null, t.legendUrl) {
         val url = t.legendUrl ?: return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val bytes = Http.getBytes(Http.client(context), url)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { rotateLegend(it) }?.asImageBitmap()
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
             }.getOrNull()
         }
     }
-    if (legend != null) {
-        Text("Niederschlag in mm/h", style = WType.Caption)
-        Image(legend!!, "Farblegende Niederschlag", contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().heightIn(max = 34.dp))
-        return
-    }
-    val rain = listOf(Color(0xFF9BE1F2), Color(0xFF3F8BE8), Color(0xFF2E5FD0), Color(0xFFF2D338), Color(0xFFF0862E), Color(0xFFE53636), Color(0xFFC23BCB))
+    val rain = if (t.supportsSnow) listOf(Color(0xFF9BE1F2), Color(0xFF3F8BE8), Color(0xFF2E5FD0), Color(0xFFF2D338), Color(0xFFF0862E), Color(0xFFE53636), Color(0xFFC23BCB))
+    else listOf(Color(0xFFB4F0F0), Color(0xFF52D2E6), Color(0xFF1E8CDC), Color(0xFF1E46B4), Color(0xFFF0E61E), Color(0xFFF0961E), Color(0xFFE11E1E), Color(0xFFB41EB4))
     val snow = listOf(Color(0xFFE9F6FF), Color(0xFFB7E0FF), Color(0xFF7FC2F5))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Regen", style = WType.Caption, modifier = Modifier.width(44.dp))
+        Text(if (t.supportsSnow) "Regen" else "mm/h", style = WType.Caption, modifier = Modifier.width(44.dp))
         GradientBar(rain, Modifier.weight(1f))
     }
     if (t.supportsSnow) {
@@ -335,10 +334,30 @@ private fun RadarLegend(t: RadarTimeline) {
             GradientBar(snow, Modifier.weight(1f))
         }
     }
-    Row(Modifier.fillMaxWidth().padding(start = 44.dp)) {
-        Text("leicht", style = WType.Caption)
+    Row(Modifier.fillMaxWidth().padding(start = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (t.supportsSnow) "leicht" else "0,1", style = WType.Caption)
         Spacer(Modifier.weight(1f))
-        Text("stark", style = WType.Caption)
+        if (legend != null) {
+            Text(
+                "Offizielle Legende", style = WType.Link,
+                modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { showOfficial = true }.padding(horizontal = 4.dp),
+            )
+            Spacer(Modifier.weight(1f))
+        }
+        Text(if (t.supportsSnow) "stark" else "> 100", style = WType.Caption)
+    }
+    if (showOfficial && legend != null) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showOfficial = false }) {
+            Column(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFF182537)).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("DWD-Niederschlagsradar (mm/h)", style = WType.Title)
+                Spacer(Modifier.height(8.dp))
+                Image(legend!!, "Offizielle Farblegende des DWD", contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 420.dp))
+                Text("Quelle: Deutscher Wetterdienst (WMS GetLegendGraphic)", style = WType.Caption)
+            }
+        }
     }
 }
 
@@ -347,13 +366,6 @@ private fun GradientBar(colors: List<Color>, modifier: Modifier) {
     Canvas(modifier.height(8.dp)) {
         drawRoundRect(Brush.horizontalGradient(colors), Offset.Zero, Size(size.width, size.height), CornerRadius(size.height / 2))
     }
-}
-
-/** Die DWD-Legende ist vertikal – für die Leiste wird sie unverändert verwendet, nur bei Bedarf gedreht. */
-private fun rotateLegend(b: Bitmap): Bitmap {
-    if (b.width >= b.height) return b
-    val m = android.graphics.Matrix().apply { postRotate(-90f) }
-    return Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true)
 }
 
 // ------------------------------------------------------------------------------------------------

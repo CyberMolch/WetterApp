@@ -1,0 +1,47 @@
+--------- beginning of main
+12-11 11:42:07.183 E/Mbgl    ( 6311): {TextureViewRend}[Style]: Failed to load tile 6/34/22=>6 for source radar-src-2: Read timed out
+12-11 11:42:07.183 E/Mbgl    ( 6311): {TextureViewRend}[Style]: Failed to load tile 6/33/22=>6 for source radar-src-2: Read timed out
+12-11 11:42:07.184 E/Mbgl    ( 6311): {TextureViewRend}[Style]: Failed to load tile 2/2/1=>2 for source radar-src-3: Read timed out
+12-11 11:42:07.198 E/Mbgl    ( 6311): {TextureViewRend}[Style]: Failed to load tile 6/33/22=>6 for source radar-src-3: Read timed out
+12-11 11:43:07.977 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/45=>7 for source radar-src-1: Read error: ssl=0x75da0b6934d8: Failure in SSL library, usually a protocol error
+12-11 11:43:07.977 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT (external/boringssl/src/crypto/fipsmodule/cipher/e_aes.c:1078 0x75d9a95ce112:0x00000000)
+12-11 11:43:07.977 E/Mbgl    ( 6311): error:1000008b:SSL routines:OPENSSL_internal:DECRYPTION_FAILED_OR_BAD_RECORD_MAC (external/boringssl/src/ssl/tls_record.cc:294 0x75d9a95ce112:0x00000000)
+12-11 11:43:10.338 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/44=>7 for source radar-src-0: Read error: ssl=0x75da0b6eecd8: Failure in SSL library, usually a protocol error
+12-11 11:43:10.338 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT (external/boringssl/src/crypto/fipsmodule/cipher/e_aes.c:1078 0x75d9a95ce112:0x00000000)
+12-11 11:43:10.338 E/Mbgl    ( 6311): error:1000008b:SSL routines:OPENSSL_internal:DECRYPTION_FAILED_OR_BAD_RECORD_MAC (external/boringssl/src/ssl/tls_record.cc:294 0x75d9a95ce112:0x00000000)
+12-11 11:43:13.678 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/45=>7 for source radar-src-0: Read error: ssl=0x75da0b699298: Failure in SSL library, usually a protocol error
+12-11 11:43:13.678 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT (external/boringssl/src/crypto/fipsmodule/cipher/e_aes.c:1078 0x75d9a95ce112:0x00000000)
+12-11 11:43:13.678 E/Mbgl    ( 6311): error:1000008b:SSL routines:OPENSSL_internal:DECRYPTION_FAILED_OR_BAD_RECORD_MAC (external/boringssl/src/ssl/tls_record.cc:294 0x75d9a95ce112:0x00000000)
+12-11 11:43:14.222 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/68/43=>7 for source radar-src-10: Read error: ssl=0x75da0b695518: Failure in SSL library, usually a protocol error
+12-11 11:43:14.222 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT (external/boringssl/src/crypto/fipsmodule/cipher/e_aes.c:1078 0x75d9a95ce112:0x00000000)
+12-11 11:43:14.222 E/Mbgl    ( 6311): error:1000008b:SSL routines:OPENSSL_internal:DECRYPTION_FAILED_OR_BAD_RECORD_MAC (external/boringssl/src/ssl/tls_record.cc:294 0x75d9a95ce112:0x00000000)
+12-11 11:43:16.475 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/44=>7 for source radar-src-12: Read error: ssl=0x75da0b6e1e98: Failure in SSL library, usually a protocol error
+12-11 11:43:16.475 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT (external/boringssl/src/crypto/fipsmodule/cipher/e_aes.c:1078 0x75d9a95ce112:0x00000000)
+12-11 11:43:16.475 E/Mbgl    ( 6311): error:1000008b:SSL routines:OPENSSL_internal:DECRYPTION_FAILED_OR_BAD_RECORD_MAC (external/boringssl/src/ssl/tls_record.cc:294 0x75d9a95ce112:0x00000000)
+12-11 11:43:17.724 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 3/4/2=>3 for source radar-src-0: timeout
+12-11 11:43:17.965 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/68/44=>7 for source radar-src-1: timeout
+12-11 11:43:17.971 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 3/4/2=>3 for source radar-src-1: timeout
+12-11 11:43:18.186 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/68/45=>7 for source radar-src-1: timeout
+12-11 11:43:18.330 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/43=>7 for source radar-src-1: timeout
+12-11 11:43:18.340 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/44=>7 for source radar-src-10: timeout
+12-11 11:43:18.342 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/68/43=>7 for source radar-src-1: timeout
+12-11 11:43:18.348 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/45=>7 for source radar-src-10: timeout
+12-11 11:43:18.351 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 3/4/2=>3 for source radar-src-10: timeout
+12-11 11:43:18.355 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/68/45=>7 for source radar-src-10: timeout
+12-11 11:43:18.358 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/43=>7 for source radar-src-10: timeout
+12-11 11:43:18.425 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/68/44=>7 for source radar-src-10: timeout
+12-11 11:43:18.471 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/44=>7 for source radar-src-11: timeout
+12-11 11:43:18.884 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/45=>7 for source radar-src-11: timeout
+12-11 11:43:19.436 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/68/43=>7 for source radar-src-11: timeout
+12-11 11:43:19.437 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 3/4/2=>3 for source radar-src-12: timeout
+12-11 11:43:23.284 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/43=>7 for source radar-src-12: Read error: ssl=0x75da0b6e2fd8: Failure in SSL library, usually a protocol error
+12-11 11:43:23.284 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT (external/boringssl/src/crypto/fipsmodule/cipher/e_aes.c:1078 0x75d9a95ce112:0x00000000)
+12-11 11:43:23.284 E/Mbgl    ( 6311): error:1000008b:SSL routines:OPENSSL_internal:DECRYPTION_FAILED_OR_BAD_RECORD_MAC (external/boringssl/src/ssl/tls_record.cc:294 0x75d9a95ce112:0x00000000)
+12-11 11:43:24.194 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/43=>7 for source radar-src-14: Read error: ssl=0x75da0b6bcbd8: Failure in SSL library, usually a protocol error
+12-11 11:43:24.194 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT (external/boringssl/src/crypto/fipsmodule/cipher/e_aes.c:1078 0x75d9a95ce112:0x00000000)
+12-11 11:43:24.194 E/Mbgl    ( 6311): error:1000008b:SSL routines:OPENSSL_internal:DECRYPTION_FAILED_OR_BAD_RECORD_MAC (external/boringssl/src/ssl/tls_record.cc:294 0x75d9a95ce112:0x00000000)
+12-11 11:43:24.253 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/44=>7 for source radar-src-14: Read error: ssl=0x75da0b6ecc98: Failure in SSL library, usually a protocol error
+12-11 11:43:24.253 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT (external/boringssl/src/crypto/fipsmodule/cipher/e_aes.c:1078 0x75d9a95ce112:0x00000000)
+12-11 11:43:24.253 E/Mbgl    ( 6311): error:1000008b:SSL routines:OPENSSL_internal:DECRYPTION_FAILED_OR_BAD_RECORD_MAC (external/boringssl/src/ssl/tls_record.cc:294 0x75d9a95ce112:0x00000000)
+12-11 11:46:35.741 E/Mbgl    ( 7969): {TextureViewRend}[Style]: Failed to load tile 6/33/22=>6 for source radar-src-3: Read error: ssl=0x75da0b6ff1d8: Failure in SSL library, usually a protocol error
+12-11 11:46:35.741 E/Mbgl    ( 7969): error:10000089:SSL routines:OPENSSL_internal:DECODE_ERROR (external/boringssl/src/ssl/tls13_client.cc:116 0x75d9a95ce112:0x00000000)

@@ -1,0 +1,265 @@
+$ adb wait-for-device
+$ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+Broadcasting: Intent { act=android.intent.action.CLOSE_SYSTEM_DIALOGS flg=0x400000 }
+Broadcast completed: result=0
+$ adb shell settings put global window_animation_scale 0
+$ adb logcat -c
+$ adb install -r -g apk/WetterApp-debug.apk
+Performing Streamed Install
+Success
+$ adb shell pm grant de.wetterapp.mobile.debug android.permission.ACCESS_FINE_LOCATION
+$ adb shell pm grant de.wetterapp.mobile.debug android.permission.ACCESS_COARSE_LOCATION
+$ adb shell pm grant de.wetterapp.mobile.debug android.permission.POST_NOTIFICATIONS
+$ adb emu geo fix 11.0953 47.4917 708
+OK
+$ adb emu geo fix 11.0953 47.4917 708
+OK
+$ adb shell monkey -p de.wetterapp.mobile.debug -c android.intent.category.LAUNCHER 1
+bash arg: -p
+  bash arg: de.wetterapp.mobile.debug
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+Events injected: 1
+## Network stats: elapsed time=106ms (0ms mobile, 0ms wifi, 106ms not connected)
+args: [-p, de.wetterapp.mobile.debug, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "de.wetterapp.mobile.debug"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="de.wetterapp.mobile.debug"
+data="android.intent.category.LAUNCHER"
+$ adb exec-out screencap -p > out/device/00_onboarding.png
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 6.7 MB/s (37810 bytes in 0.005s)
+!! 'Standort freigeben' nicht gefunden
+$ adb exec-out screencap -p > out/device/01_start.png
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/01_start.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 32.1 MB/s (37810 bytes in 0.001s)
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 20.6 MB/s (37810 bytes in 0.002s)
+$ adb exec-out screencap -p > out/device/02_home.png
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/02_home.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 29.8 MB/s (37810 bytes in 0.001s)
+$ adb shell input swipe 540 1900 540 700 600
+$ adb exec-out screencap -p > out/device/03_home_scrolled.png
+$ adb shell input swipe 540 1900 540 600 600
+$ adb exec-out screencap -p > out/device/04_home_bottom.png
+$ adb shell input swipe 540 600 540 2000 300
+$ adb shell input swipe 540 600 540 2000 300
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 21.9 MB/s (43108 bytes in 0.002s)
+$ adb shell input tap 338 2242
+$ adb exec-out screencap -p > out/device/05_radar.png
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/05_radar.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 17.0 MB/s (23098 bytes in 0.001s)
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 14.3 MB/s (23098 bytes in 0.002s)
+$ adb shell input tap 541 2242
+$ adb exec-out screencap -p > out/device/06_schnee.png
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/06_schnee.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 17.0 MB/s (24767 bytes in 0.001s)
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 9.1 MB/s (24767 bytes in 0.003s)
+!! 'Skigebiet, Ort oder Berg' nicht gefunden
+$ adb shell input swipe 540 1900 540 700 600
+$ adb exec-out screencap -p > out/device/06_schnee_b.png
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 0.6 MB/s (24032 bytes in 0.041s)
+$ adb shell input tap 743 2242
+$ adb exec-out screencap -p > out/device/07_pollen.png
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/07_pollen.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 29.9 MB/s (39037 bytes in 0.001s)
+$ adb shell input swipe 540 1900 540 700 600
+$ adb exec-out screencap -p > out/device/07_pollen_b.png
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 15.8 MB/s (39232 bytes in 0.002s)
+$ adb shell input tap 945 2242
+$ adb exec-out screencap -p > out/device/08_mehr.png
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/08_mehr.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 14.5 MB/s (24099 bytes in 0.002s)
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 21.6 MB/s (24099 bytes in 0.001s)
+$ adb shell input tap 119 176
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 15.4 MB/s (24099 bytes in 0.001s)
+$ adb shell input tap 329 377
+$ adb exec-out screencap -p > out/device/10_unwetterwarnungen.png
+$ adb shell input keyevent 4
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 14.4 MB/s (24099 bytes in 0.002s)
+$ adb shell input tap 119 176
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 22.4 MB/s (24099 bytes in 0.001s)
+$ adb shell input tap 256 615
+$ adb exec-out screencap -p > out/device/11_luftqualitt.png
+$ adb shell input keyevent 4
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 18.5 MB/s (24099 bytes in 0.001s)
+$ adb shell input tap 119 176
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 23.0 MB/s (24099 bytes in 0.001s)
+$ adb shell input tap 282 723
+$ adb exec-out screencap -p > out/device/12_sonnemond.png
+$ adb shell input keyevent 4
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 11.6 MB/s (24099 bytes in 0.002s)
+$ adb shell input tap 119 176
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 19.5 MB/s (24099 bytes in 0.001s)
+$ adb shell input tap 273 1058
+$ adb exec-out screencap -p > out/device/13_einstellungen.png
+$ adb shell input keyevent 4
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 23.4 MB/s (24099 bytes in 0.001s)
+$ adb shell input tap 119 176
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 21.3 MB/s (24099 bytes in 0.001s)
+$ adb shell input tap 285 825
+$ adb exec-out screencap -p > out/device/14_orteverwalten.png
+$ adb shell input keyevent 4
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 22.8 MB/s (24099 bytes in 0.001s)
+$ adb shell input tap 135 2242
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 21.5 MB/s (43103 bytes in 0.002s)
+$ adb shell input tap 324 932
+$ adb exec-out screencap -p > out/device/20_forecast.png
+$ adb shell input swipe 540 1900 540 700 600
+$ adb exec-out screencap -p > out/device/21_forecast_b.png
+$ adb shell input keyevent 4
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 34.1 MB/s (43108 bytes in 0.001s)
+$ adb shell input tap 135 2242
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb pull /sdcard/ui.xml out/device/tmp.xml
+/sdcard/ui.xml: 1 file pulled, 0 skipped. 9.6 MB/s (43108 bytes in 0.004s)
+!! 'Ort suchen' nicht gefunden
+$ adb shell svc wifi disable
+$ adb shell svc data disable
+$ adb shell am force-stop de.wetterapp.mobile.debug
+$ adb shell monkey -p de.wetterapp.mobile.debug -c android.intent.category.LAUNCHER 1
+bash arg: -p
+  bash arg: de.wetterapp.mobile.debug
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+Events injected: 1
+## Network stats: elapsed time=74ms (0ms mobile, 0ms wifi, 74ms not connected)
+args: [-p, de.wetterapp.mobile.debug, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "de.wetterapp.mobile.debug"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="de.wetterapp.mobile.debug"
+data="android.intent.category.LAUNCHER"
+$ adb exec-out screencap -p > out/device/30_offline.png
+$ adb shell svc wifi enable
+$ adb shell svc data enable
+$ adb install -r apk/WetterApp-debug.apk
+Performing Streamed Install
+Success
+$ adb shell monkey -p de.wetterapp.mobile.debug -c android.intent.category.LAUNCHER 1
+bash arg: -p
+  bash arg: de.wetterapp.mobile.debug
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+Events injected: 1
+## Network stats: elapsed time=70ms (0ms mobile, 0ms wifi, 70ms not connected)
+args: [-p, de.wetterapp.mobile.debug, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "de.wetterapp.mobile.debug"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="de.wetterapp.mobile.debug"
+data="android.intent.category.LAUNCHER"
+$ adb exec-out screencap -p > out/device/31_after_update.png
+$ adb logcat -d -v time
+--------- beginning of main
+12-11 11:41:39.742 I/s.nexuslauncher( 6155): Using CollectorTypeCC GC.
+12-11 11:41:39.745 W/s.nexuslauncher( 6155): Unexpected CPU variant for x86: x86_64.
+12-11 11:41:39.745 W/s.nexuslauncher( 6155): Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-11 11:41:39.754 E/s.nexuslauncher( 6155): Not starting debugger since process cannot load the jdwp agent.
+12-11 11:41:39.805 D/CompatibilityChangeReporter( 6155): Compat change id reported: 171979766; UID 10169; state: ENABLED
+12-11 11:41:39.805 D/CompatibilityChangeReporter( 6155): Compat change id reported: 242716250; UID 10169; state: DISABLED
+12-11 11:41:39.852 I/abb     ( 3089): StartCommandInProcess(73657474696e67730067657400676c6f settings.get.glo [truncated])
+12-11 11:41:39.860 W/binder:520_13(  520): type=1400 audit(0.0:65): avc:  denied  { getopt } for  scontext=u:r:system_server:s0 tcontext=u:r:shell:s0 tclass=unix_stream_socket permissive=0
+12-11 11:41:39.869 D/nativeloader( 6155): Configuring clns-shared-6 for other apk /system_ext/priv-app/NexusLauncherRelease/NexusLauncherRelease.apk. target_sdk_version=33, uses_libraries=, library_path=/system_ext/priv-app/NexusLauncherRelease/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.apps.nexuslauncher:/system_ext/priv-app/NexusLauncherRelease:/system/lib64:/system_ext/lib64
+12-11 11:41:39.873 I/abb     ( 3089): StartCommandInProcess(7061636b61676500696e7374616c6c00 package.install. [truncated])
+12-11 11:41:39.864 W/binder:520_13(  520): type=1400 audit(0.0:66): avc:  denied  { getopt } for  scontext=u:r:system_server:s0 tcontext=u:r:shell:s0 tclass=unix_stream_socket permissive=0
+12-11 11:41:39.868 W/binder:520_13(  520): type=1400 audit(0.0:67): avc:  denied  { getopt } for  scontext=u:r:system_server:s0 tcontext=u:r:shell:s0 tclass=unix_stream_socket permissive=0
+12-11 11:41:39.951 I/AppSearchIcing(  520): document-store.c
+$ adb logcat -d -v time -s WetterApp:V Mbgl:W AndroidRuntime:E
+--------- beginning of main
+12-11 11:42:07.183 E/Mbgl    ( 6311): {TextureViewRend}[Style]: Failed to load tile 6/34/22=>6 for source radar-src-2: Read timed out
+12-11 11:42:07.183 E/Mbgl    ( 6311): {TextureViewRend}[Style]: Failed to load tile 6/33/22=>6 for source radar-src-2: Read timed out
+12-11 11:42:07.184 E/Mbgl    ( 6311): {TextureViewRend}[Style]: Failed to load tile 2/2/1=>2 for source radar-src-3: Read timed out
+12-11 11:42:07.198 E/Mbgl    ( 6311): {TextureViewRend}[Style]: Failed to load tile 6/33/22=>6 for source radar-src-3: Read timed out
+12-11 11:43:07.977 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/45=>7 for source radar-src-1: Read error: ssl=0x75da0b6934d8: Failure in SSL library, usually a protocol error
+12-11 11:43:07.977 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT (external/boringssl/src/crypto/fipsmodule/cipher/e_aes.c:1078 0x75d9a95ce112:0x00000000)
+12-11 11:43:07.977 E/Mbgl    ( 6311): error:1000008b:SSL routines:OPENSSL_internal:DECRYPTION_FAILED_OR_BAD_RECORD_MAC (external/boringssl/src/ssl/tls_record.cc:294 0x75d9a95ce112:0x00000000)
+12-11 11:43:10.338 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/44=>7 for source radar-src-0: Read error: ssl=0x75da0b6eecd8: Failure in SSL library, usually a protocol error
+12-11 11:43:10.338 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT (external/boringssl/src/crypto/fipsmodule/cipher/e_aes.c:1078 0x75d9a95ce112:0x00000000)
+12-11 11:43:10.338 E/Mbgl    ( 6311): error:1000008b:SSL routines:OPENSSL_internal:DECRYPTION_FAILED_OR_BAD_RECORD_MAC (external/boringssl/src/ssl/tls_record.cc:294 0x75d9a95ce112:0x00000000)
+12-11 11:43:13.678 E/Mbgl    ( 6311): {RenderThread 10}[Style]: Failed to load tile 7/67/45=>7 for source radar-src-0: Read error: ssl=0x75da0b699298: Failure in SSL library, usually a protocol error
+12-11 11:43:13.678 E/Mbgl    ( 6311): error:1e000065:Cipher functions:OPENSSL_
+$ adb logcat -d -b crash
+$ adb logcat -d -b crash
+KEIN ABSTURZ

@@ -1,0 +1,75 @@
+$ adb wait-for-device
+$ adb uninstall de.wetterapp.mobile.debug
+Failure [DELETE_FAILED_INTERNAL_ERROR]
+$ adb install -g apk/baseline-debug.apk
+Performing Streamed Install
+Success
+$ adb shell dumpsys package de.wetterapp.mobile.debug | grep -E 'versionName|versionCode' | head -2
+versionCode=6 minSdk=29 targetSdk=36
+    versionName=1.2.2-debug
+Alt:     versionCode=6 minSdk=29 targetSdk=36
+    versionName=1.2.2-debug
+
+$ adb shell pm grant de.wetterapp.mobile.debug android.permission.ACCESS_FINE_LOCATION
+$ adb shell pm grant de.wetterapp.mobile.debug android.permission.ACCESS_COARSE_LOCATION
+$ adb shell pm grant de.wetterapp.mobile.debug android.permission.POST_NOTIFICATIONS
+$ adb emu geo fix 11.0953 47.4917 708
+OK
+$ adb shell monkey -p de.wetterapp.mobile.debug -c android.intent.category.LAUNCHER 1
+bash arg: -p
+  bash arg: de.wetterapp.mobile.debug
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+Events injected: 1
+## Network stats: elapsed time=98ms (0ms mobile, 0ms wifi, 98ms not connected)
+args: [-p, de.wetterapp.mobile.debug, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "de.wetterapp.mobile.debug"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="de.wetterapp.mobile.debug"
+data="android.intent.category.LAUNCHER"
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb shell cat /sdcard/ui.xml
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[28,979][1052,1485]"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[70,1021][1010,1443]"><node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[70,1021][1010,1443]"><node index="0" text="" resource-id="android:id/parentPanel" class="android.widget.LinearLayout" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[70,1021][1010,1443]"><node index="0" text="" resource-id="android:id/topPanel" class="android.widget.LinearLayout" package="android" content-
+$ adb shell input tap 540 1359
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb shell cat /sdcard/ui.xml
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="de.wetterapp.mobile.debug" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[120,805][960,1659]"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="de.wetterapp.mobile.debug" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[120,805][960,1659]"><node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="de.wetterapp.mobile.debug" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[120,805][960,1659]"><node index="0" text="" resource-id="" class="android.view.ViewGroup" package="de.wetterapp.mobile.debug" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[120,805][960,1659]"><node index="0" text="" resource-id="" class="android.view.View" package="de.w
+$ adb shell input tap 540 1417
+$ adb exec-out screencap -p > out/update/50_alte_version.png
+$ adb install -r -g apk/WetterApp-debug.apk
+Performing Streamed Install
+Success
+$ adb shell dumpsys package de.wetterapp.mobile.debug | grep -E 'versionName|versionCode' | head -2
+versionCode=6 minSdk=29 targetSdk=36
+    versionName=1.0a-debug
+Neu:     versionCode=6 minSdk=29 targetSdk=36
+    versionName=1.0a-debug
+
+$ adb shell monkey -p de.wetterapp.mobile.debug -c android.intent.category.LAUNCHER 1
+bash arg: -p
+  bash arg: de.wetterapp.mobile.debug
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+Events injected: 1
+## Network stats: elapsed time=67ms (0ms mobile, 0ms wifi, 67ms not connected)
+args: [-p, de.wetterapp.mobile.debug, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "de.wetterapp.mobile.debug"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="de.wetterapp.mobile.debug"
+data="android.intent.category.LAUNCHER"
+$ adb exec-out screencap -p > out/update/51_nach_update.png
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb shell cat /sdcard/ui.xml
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[28,979][1052,1485]"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[70,1021][1010,1443]"><node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[70,1021][1010,1443]"><node index="0" text="" resource-id="android:id/parentPanel" class="android.widget.LinearLayout" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[70,1021][1010,1443]"><node index="0" text="" resource-id="android:id/topPanel" class="android.widget.LinearLayout" package="android" content-
+UPDATE-TEST: PRÜFEN (Onboarding=False, Ort=False)

@@ -1,0 +1,76 @@
+$ adb logcat -c
+$ adb install -r -g /tmp/release-test-signed.apk
+Serving...
+Performing Incremental Install
+Success
+Install command complete in 240 ms
+All files should be loaded. Notifying the device.
+$ adb shell pm grant de.wetterapp.mobile android.permission.ACCESS_FINE_LOCATION
+$ adb shell pm grant de.wetterapp.mobile android.permission.ACCESS_COARSE_LOCATION
+$ adb shell pm grant de.wetterapp.mobile android.permission.POST_NOTIFICATIONS
+$ adb shell monkey -p de.wetterapp.mobile -c android.intent.category.LAUNCHER 1
+bash arg: -p
+  bash arg: de.wetterapp.mobile
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+Events injected: 1
+## Network stats: elapsed time=331ms (0ms mobile, 0ms wifi, 331ms not connected)
+args: [-p, de.wetterapp.mobile, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "de.wetterapp.mobile"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="de.wetterapp.mobile"
+data="android.intent.category.LAUNCHER"
+$ adb shell uiautomator dump /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+$ adb shell cat /sdcard/ui.xml
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="de.wetterapp.mobile" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[120,805][960,1659]"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="de.wetterapp.mobile" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[120,805][960,1659]"><node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="de.wetterapp.mobile" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[120,805][960,1659]"><node index="0" text="" resource-id="" class="android.view.ViewGroup" package="de.wetterapp.mobile" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[120,805][960,1659]"><node index="0" text="" resource-id="" class="android.view.View" package="de.wetterapp.mobile" content
+$ adb shell input tap 540 1417
+$ adb exec-out screencap -p > out/release/40_release_home.png
+$ adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml
+UI hierchary dumped to: /sdcard/ui.xml
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="de.wetterapp.mobile" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]"><node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="de.wetterapp.mobile" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]"><node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="de.wetterapp.mobile" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]"><node index="0" text="" resource-id="" class="h2.h1" package="de.wetterapp.mobile" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]"><node index="0" text="" resource-id="" class="android.view.View" package="de.wetterapp.mobi
+Reiter: {'Radar': (338, 2242), 'Schnee': (541, 2242), 'Pollen': (743, 2242), 'Mehr': (945, 2242)}
+$ adb shell settings put global animator_duration_scale 1
+$ adb shell settings put global transition_animation_scale 1
+$ adb shell settings put global window_animation_scale 1
+$ adb shell am force-stop de.wetterapp.mobile
+$ adb shell monkey -p de.wetterapp.mobile -c android.intent.category.LAUNCHER 1
+bash arg: -p
+  bash arg: de.wetterapp.mobile
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+Events injected: 1
+## Network stats: elapsed time=143ms (0ms mobile, 0ms wifi, 143ms not connected)
+args: [-p, de.wetterapp.mobile, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "de.wetterapp.mobile"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="de.wetterapp.mobile"
+data="android.intent.category.LAUNCHER"
+$ adb exec-out screencap -p > out/release/46_anim_start_a.png
+$ adb exec-out screencap -p > out/release/46_anim_start_b.png
+$ adb exec-out screencap -p > out/release/47_anim_home_a.png
+$ adb exec-out screencap -p > out/release/47_anim_home_b.png
+$ adb shell input tap 338 2242
+$ adb exec-out screencap -p > out/release/41_release_radar.png
+$ adb shell input tap 541 2242
+$ adb exec-out screencap -p > out/release/42_release_schnee.png
+$ adb shell input tap 743 2242
+$ adb exec-out screencap -p > out/release/43_release_pollen.png
+$ adb shell input tap 945 2242
+$ adb exec-out screencap -p > out/release/44_release_mehr.png
+$ adb logcat -d -b crash
+$ adb logcat -d -v time -s WetterApp:V AndroidRuntime:E
+--------- beginning of main
+12-11 11:46:53.015 W/WetterApp( 8215): Overpass https://overpass-api.de/api/interpreter fehlgeschlagen: Timed out waiting for 10000 ms
+12-11 11:46:53.015 W/WetterApp( 8215): Overpass https://overpass.kumi.systems/api/interpreter fehlgeschlagen: Timed out waiting for 10000 ms
+12-11 11:46:53.015 W/WetterApp( 8215): Overpass https://overpass.private.coffee/api/interpreter fehlgeschlagen: Timed out waiting for 10000 ms
+12-11 11:46:53.015 W/WetterApp( 8215): Gipfelsuche fehlgeschlagen: Timed out waiting for 10000 ms
+RELEASE: KEIN ABSTURZ

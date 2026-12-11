@@ -1,0 +1,11 @@
+== apk/WetterApp-debug.apk
+package: name='de.wetterapp.mobile.debug' versionCode='6' versionName='1.0a-debug' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'29'
+targetSdkVersion:'36'
+== apk/WetterApp-release-unsigned.apk
+package: name='de.wetterapp.mobile' versionCode='6' versionName='1.0a' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'29'
+targetSdkVersion:'36'
+73acd8772500b6973b39f78151e29e977ae537f7f6e2b18eeac1c20b7628a228  apk/WetterApp-debug.apk
+698604ba65f3a33bd95d113fa0df243efa3a74a742aaef160a8f5c6c890ac5ba  apk/WetterApp-release-unsigned.apk
+package: name='de.wetterapp.mobile.debug' versionCode='6' versionName='1.2.2-debug' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'

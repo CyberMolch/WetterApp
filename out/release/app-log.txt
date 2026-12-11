@@ -1,0 +1,5 @@
+--------- beginning of main
+12-11 11:46:53.015 W/WetterApp( 8215): Overpass https://overpass-api.de/api/interpreter fehlgeschlagen: Timed out waiting for 10000 ms
+12-11 11:46:53.015 W/WetterApp( 8215): Overpass https://overpass.kumi.systems/api/interpreter fehlgeschlagen: Timed out waiting for 10000 ms
+12-11 11:46:53.015 W/WetterApp( 8215): Overpass https://overpass.private.coffee/api/interpreter fehlgeschlagen: Timed out waiting for 10000 ms
+12-11 11:46:53.015 W/WetterApp( 8215): Gipfelsuche fehlgeschlagen: Timed out waiting for 10000 ms

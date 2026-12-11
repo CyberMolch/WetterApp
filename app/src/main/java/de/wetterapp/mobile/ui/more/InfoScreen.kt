@@ -113,7 +113,7 @@ private val licenses = listOf(
 )
 
 private val changelog = listOf(
-    Block("1.2.2 (versionCode 6)", "Beim Scrollen läuft der Inhalt nicht mehr neben, unter oder durch die untere Navigationsleiste."),
+    Block("1.0a (versionCode 6)", "Versionsbezeichnung neu begonnen (vorher 1.2.1). Beim Scrollen läuft der Inhalt nicht mehr neben, unter oder durch die untere Navigationsleiste."),
     Block(
         "1.2.1 (versionCode 5)",
         "Radar-Vorschau als Live-Karte (behebt hängendes Laden), kein „+0 cm“ mehr, Skigebiet manuell per Suche wählbar " +

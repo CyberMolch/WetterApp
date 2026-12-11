@@ -1,7 +1,8 @@
 # Changelog
 
-## 1.2.2 (versionCode 6) – 2026-12-11
+## 1.0a (versionCode 6) – 2026-12-11
 
+- Versionsbezeichnung neu begonnen: Nachfolger von 1.2.1. Der interne versionCode zählt weiter (6), damit die App weiterhin als Update über ältere Versionen installiert werden kann.
 - Behoben: Beim Scrollen lief der Inhalt seitlich, unterhalb (Gestenbereich) und leicht durchscheinend durch die untere Navigationsleiste. Die Leiste hat jetzt einen deckenden Unterbau mit weicher Ausblendkante; Listen enden mit genug Abstand darüber.
 
 ## 1.2.1 (versionCode 5) – 2026-12-11

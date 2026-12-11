@@ -262,7 +262,21 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
             exit = slideOutVertically(tween(220)) { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            BottomBar(tabs, currentRoute) { nav.navigateTab(it) }
+            // Deckender Unterbau: Inhalt läuft beim Scrollen nicht mehr neben, unter oder durch die Leiste
+            // (auch nicht im Gestenbereich). Auf dem Radar bleibt die Karte bis zum Rand sichtbar.
+            val backdrop = currentRoute != Routes.RADAR
+            Column(Modifier.fillMaxWidth()) {
+                if (backdrop) {
+                    Box(
+                        Modifier.fillMaxWidth().height(14.dp).background(
+                            Brush.verticalGradient(listOf(WColors.BgBottom.copy(alpha = 0f), WColors.BgBottom)),
+                        ),
+                    )
+                }
+                Box(Modifier.fillMaxWidth().then(if (backdrop) Modifier.background(WColors.BgBottom) else Modifier)) {
+                    BottomBar(tabs, currentRoute) { nav.navigateTab(it) }
+                }
+            }
         }
 
         // Erster Start: transparente Abfrage zur Standortnutzung.
@@ -299,7 +313,7 @@ private fun BottomBar(tabs: List<Tab>, currentRoute: String?, onSelect: (String)
             .fillMaxWidth()
             .height(WDims.NavHeight)
             .clip(shape)
-            .background(WColors.NavBg.copy(alpha = 0.97f))
+            .background(WColors.NavBg)
             .border(1.dp, WColors.NavBorder, shape),
     ) {
         tabs.forEach { tab ->

@@ -216,7 +216,7 @@ fun HomeScreen(
             }
             item {
                 Column {
-                    Spacer(Modifier.height(WDims.NavHeight + 12.dp))
+                    Spacer(Modifier.height(WDims.NavHeight + 26.dp))
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }

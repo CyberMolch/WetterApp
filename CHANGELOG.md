@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 (versionCode 6) – 2026-12-11
+
+- Behoben: Beim Scrollen lief der Inhalt seitlich, unterhalb (Gestenbereich) und leicht durchscheinend durch die untere Navigationsleiste. Die Leiste hat jetzt einen deckenden Unterbau mit weicher Ausblendkante; Listen enden mit genug Abstand darüber.
+
 ## 1.2.1 (versionCode 5) – 2026-12-11
 
 - Behoben: Radar-Vorschau auf der Startseite blieb auf manchen Geräten bei „Radar wird geladen …“ hängen – jetzt eine echte, nicht-interaktive Live-Karte (animiert, letzte Stunde)

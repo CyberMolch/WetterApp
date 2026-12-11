@@ -113,6 +113,11 @@ private val licenses = listOf(
 )
 
 private val changelog = listOf(
+    Block(
+        "1.2.0 (versionCode 4)",
+        "Größere stündliche Vorhersage mit Regenbalken, Radar und Schnee als große Kacheln, neue Kachel „Sonne & UV“, " +
+            "Startseite sortier- und ausblendbar, Schnee saisonal automatisch; ohne Schnee erscheint „Vorhersage“ in der Leiste.",
+    ),
     Block("1.1.1 (versionCode 3)", "Beim Scrollen läuft der Inhalt nicht mehr unter der Statusleiste durch."),
     Block(
         "1.1.0 (versionCode 2)",

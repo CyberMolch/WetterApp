@@ -57,7 +57,7 @@ enum class Range(val label: String, val hours: Int = 0, val days: Int = 0) {
 }
 
 @Composable
-fun ForecastScreen(vm: MainViewModel, onBack: () -> Unit, onDay: (String) -> Unit) {
+fun ForecastScreen(vm: MainViewModel, onBack: (() -> Unit)?, onDay: (String) -> Unit) {
     val state by vm.dashboard.collectAsStateWithLifecycle()
     val units by vm.units.collectAsStateWithLifecycle()
     val weather = state.weather.data

@@ -115,10 +115,11 @@ object Routes {
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
-private val tabs = listOf(
+/** Reiter der Navigationsleiste. Ist die Schnee-Kachel aus (bzw. außerhalb der Saison), ersetzt „Vorhersage“ den Schnee-Reiter. */
+private fun tabsFor(showSnow: Boolean) = listOf(
     Tab(Routes.HOME, "Wetter", AppIcons.Sun),
     Tab(Routes.RADAR, "Radar", AppIcons.Radar),
-    Tab(Routes.SNOW, "Schnee", AppIcons.Snowflake),
+    if (showSnow) Tab(Routes.SNOW, "Schnee", AppIcons.Snowflake) else Tab(Routes.FORECAST, "Vorhersage", AppIcons.Forecast),
     Tab(Routes.POLLEN, "Pollen", AppIcons.Tulip),
     Tab(Routes.MORE, "Mehr", AppIcons.Menu),
 )
@@ -131,6 +132,8 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
     val currentRoute = backStack?.destination?.route
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val dashboard by vm.dashboard.collectAsStateWithLifecycle()
+    val tabs = tabsFor(de.wetterapp.mobile.domain.Seasonal.showSnow(settings, dashboard.snow.data))
 
     // Standortberechtigung (genau oder ungefähr – beides wird akzeptiert).
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -198,7 +201,7 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
                     onOpenLocations = { nav.navigate(Routes.locations()) },
                     onSearch = { nav.navigate(Routes.locations(search = true)) },
                     onWarnings = { nav.navigate(Routes.WARNINGS) },
-                    onForecast = { nav.navigate(Routes.FORECAST) },
+                    onForecast = { if (tabs.any { it.route == Routes.FORECAST }) nav.navigateTab(Routes.FORECAST) else nav.navigate(Routes.FORECAST) },
                     onDay = { nav.navigate(Routes.day(it)) },
                     onRadar = { nav.navigateTab(Routes.RADAR) },
                     onSnow = { nav.navigateTab(Routes.SNOW) },
@@ -220,7 +223,10 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
                     onNavigate = { nav.navigate(it) },
                 )
             }
-            composable(Routes.FORECAST) { ForecastScreen(vm = vm, onBack = { nav.popBackStack() }, onDay = { nav.navigate(Routes.day(it)) }) }
+            composable(Routes.FORECAST) {
+                val isTab = tabs.any { it.route == Routes.FORECAST }
+                ForecastScreen(vm = vm, onBack = if (isTab) null else ({ nav.popBackStack() }), onDay = { nav.navigate(Routes.day(it)) })
+            }
             composable(Routes.DAY, arguments = listOf(navArgument("date") { type = NavType.StringType })) { entry ->
                 DayDetailScreen(vm = vm, date = entry.arguments?.getString("date").orEmpty(), onBack = { nav.popBackStack() })
             }
@@ -256,7 +262,7 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
             exit = slideOutVertically(tween(220)) { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            BottomBar(currentRoute) { nav.navigateTab(it) }
+            BottomBar(tabs, currentRoute) { nav.navigateTab(it) }
         }
 
         // Erster Start: transparente Abfrage zur Standortnutzung.
@@ -284,7 +290,7 @@ private fun NavHostController.navigateTab(route: String) {
 
 /** Untere Navigationsleiste wie in der Vorlage: schwebend, gerundet, aktiver Reiter mit Leuchtkante. */
 @Composable
-private fun BottomBar(currentRoute: String?, onSelect: (String) -> Unit) {
+private fun BottomBar(tabs: List<Tab>, currentRoute: String?, onSelect: (String) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier

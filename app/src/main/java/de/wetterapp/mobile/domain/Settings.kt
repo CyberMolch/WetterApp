@@ -51,12 +51,64 @@ enum class WindUnit(val label: String, val symbol: String) { KMH("km/h", "km/h")
 enum class PrecipUnit(val label: String, val symbol: String) { MM("Millimeter (mm)", "mm"), INCH("Zoll (in)", "in") }
 enum class SnowUnit(val label: String, val symbol: String) { CM("Zentimeter (cm)", "cm"), INCH("Zoll (in)", "in") }
 
+/** Kacheln der Startseite. Reihenfolge und Sichtbarkeit sind einstellbar. */
 enum class DashboardTile(val label: String) {
     HOURLY("Stündliche Vorhersage"),
-    RADAR_SNOW("Wetterradar & Schneehöhe"),
+    RADAR("Wetterradar"),
+    SNOW("Schneehöhe & Wintersport"),
+    SUN("Sonne & UV"),
     POLLEN("Pollenvorhersage"),
     DAILY("7-Tage-Vorhersage"),
-    DETAILS("Wind, Feuchte, UV & Luftqualität"),
+    DETAILS("Wind, Feuchte, UV & Luftqualität");
+
+    /** Kacheln mit Modus (Automatisch/Immer/Aus) statt einfachem Ein/Aus. */
+    val hasMode: Boolean get() = this == SNOW || this == SUN
+
+    companion object {
+        val defaultOrder = listOf(HOURLY, RADAR, SNOW, SUN, POLLEN, DAILY, DETAILS)
+
+        /** Liest gespeicherte Namen; der frühere Kombi-Eintrag RADAR_SNOW wird auf RADAR + SNOW abgebildet. */
+        fun parseList(names: List<String>): List<DashboardTile> = names.flatMap { n ->
+            if (n == "RADAR_SNOW") listOf(RADAR, SNOW) else listOfNotNull(entries.firstOrNull { it.name == n })
+        }.distinct()
+    }
+}
+
+enum class TileMode(val label: String) {
+    AUTO("Automatisch"), ALWAYS("Immer anzeigen"), OFF("Ausblenden");
+}
+
+/**
+ * Saisonale Logik der Startseite: Schnee erscheint im Modus „Automatisch“ von November bis April
+ * oder sobald Schnee liegt bzw. angesagt ist; „Sonne & UV“ erscheint automatisch, wenn Schnee nicht angezeigt wird.
+ */
+object Seasonal {
+    fun isSnowSeason(month: Int): Boolean = month >= 11 || month <= 4
+
+    fun snowRelevant(snow: SnowData?, month: Int = java.time.LocalDate.now().monthValue): Boolean =
+        isSnowSeason(month) || (snow?.valleyDepthCm ?: 0.0) >= 0.5 || (snow?.expectedSnow72hCm ?: 0.0) >= 0.5
+
+    fun showSnow(s: AppSettings, snow: SnowData?, month: Int = java.time.LocalDate.now().monthValue): Boolean = when (s.snowMode) {
+        TileMode.ALWAYS -> true
+        TileMode.OFF -> false
+        TileMode.AUTO -> snowRelevant(snow, month)
+    }
+
+    fun showSun(s: AppSettings, snow: SnowData?, month: Int = java.time.LocalDate.now().monthValue): Boolean = when (s.sunMode) {
+        TileMode.ALWAYS -> true
+        TileMode.OFF -> false
+        TileMode.AUTO -> !showSnow(s, snow, month)
+    }
+
+    /** Sichtbare Kacheln in Nutzerreihenfolge. */
+    fun visibleTiles(s: AppSettings, snow: SnowData?, month: Int = java.time.LocalDate.now().monthValue): List<DashboardTile> =
+        s.tileOrder.filter { t ->
+            when (t) {
+                DashboardTile.SNOW -> showSnow(s, snow, month)
+                DashboardTile.SUN -> showSun(s, snow, month)
+                else -> t in s.tiles
+            }
+        }
 }
 
 enum class MapStyle(val label: String, val url: String) {
@@ -81,6 +133,9 @@ data class AppSettings(
     val precipUnit: PrecipUnit = PrecipUnit.MM,
     val snowUnit: SnowUnit = SnowUnit.CM,
     val tiles: Set<DashboardTile> = DashboardTile.entries.toSet(),
+    val tileOrder: List<DashboardTile> = DashboardTile.defaultOrder,
+    val snowMode: TileMode = TileMode.AUTO,
+    val sunMode: TileMode = TileMode.AUTO,
     val useDeviceLocation: Boolean = true,
     val mapStyle: MapStyle = MapStyle.STANDARD,
     val selectedPlaceId: String? = null,

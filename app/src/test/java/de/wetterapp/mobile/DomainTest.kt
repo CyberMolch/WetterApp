@@ -120,6 +120,24 @@ class DomainTest {
     }
 
     @Test
+    fun seasonalTiles() {
+        val s = de.wetterapp.mobile.domain.AppSettings()
+        val noSnow = de.wetterapp.mobile.domain.SnowData("x", "x", 0L, "UTC", valleyDepthCm = 0.0, expectedSnow72hCm = 0.0)
+        val snowComing = noSnow.copy(expectedSnow72hCm = 4.0)
+        assertTrue(de.wetterapp.mobile.domain.Seasonal.showSnow(s, noSnow, month = 12))
+        assertTrue(!de.wetterapp.mobile.domain.Seasonal.showSnow(s, noSnow, month = 7))
+        assertTrue(de.wetterapp.mobile.domain.Seasonal.showSnow(s, snowComing, month = 7))
+        assertTrue(de.wetterapp.mobile.domain.Seasonal.showSun(s, noSnow, month = 7))
+        assertTrue(!de.wetterapp.mobile.domain.Seasonal.showSun(s, noSnow, month = 1))
+        val off = s.copy(snowMode = de.wetterapp.mobile.domain.TileMode.OFF)
+        assertTrue(de.wetterapp.mobile.domain.DashboardTile.SNOW !in de.wetterapp.mobile.domain.Seasonal.visibleTiles(off, noSnow, month = 1))
+        assertEquals(
+            listOf(de.wetterapp.mobile.domain.DashboardTile.RADAR, de.wetterapp.mobile.domain.DashboardTile.SNOW),
+            de.wetterapp.mobile.domain.DashboardTile.parseList(listOf("RADAR_SNOW")),
+        )
+    }
+
+    @Test
     fun windChill() {
         val v = FeelsLike.compute(-1.5, 14.0, 88.0)!!
         assertTrue(v < -1.5 && v > -8.0)

@@ -14,6 +14,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.graphics.Color
+import de.wetterapp.mobile.ui.components.IconCircleButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +39,7 @@ import de.wetterapp.mobile.domain.ProviderId
 import de.wetterapp.mobile.domain.ProviderOptions
 import de.wetterapp.mobile.domain.SnowUnit
 import de.wetterapp.mobile.domain.TempUnit
+import de.wetterapp.mobile.domain.TileMode
 import de.wetterapp.mobile.domain.WindUnit
 import de.wetterapp.mobile.ui.MainViewModel
 import de.wetterapp.mobile.ui.Routes
@@ -82,7 +87,7 @@ fun MoreScreen(vm: MainViewModel, onNavigate: (String) -> Unit) {
     }
 }
 
-private enum class Dlg { NONE, WEATHER, RADAR, POLLEN, WARN, REFRESH, TEMP, WIND, PRECIP, SNOW, MAP }
+private enum class Dlg { NONE, WEATHER, RADAR, POLLEN, WARN, REFRESH, TEMP, WIND, PRECIP, SNOW, MAP, SNOWMODE, SUNMODE }
 
 @Composable
 fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onNavigate: (String) -> Unit) {
@@ -152,16 +157,31 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onNavigate: (String) -
                     "Animationen & Wettereffekte", s.animations, { on -> vm.updateSettings { it.setAnimations(on) } },
                     subtitle = "Fallender Schnee/Regen, schwebende Wolken, animierte Kurven. Folgt auch der Android-Einstellung „Animationen entfernen“.",
                 )
-                Text("Dashboard-Kacheln", style = WType.CardHeader, modifier = Modifier.padding(top = 8.dp))
-                DashboardTile.entries.forEach { t ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = t in s.tiles, onCheckedChange = { vm.setTile(t, it) },
-                            colors = CheckboxDefaults.colors(checkedColor = WColors.Accent),
-                        )
-                        Text(t.label, style = WType.Row)
+                Text("Startseite anpassen", style = WType.CardHeader, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+                Text("Reihenfolge mit den Pfeilen ändern. Schnee erscheint bei „Automatisch“ von November bis April " +
+                    "oder wenn Schnee liegt bzw. angesagt ist; „Sonne & UV“ erscheint automatisch, wenn Schnee nicht angezeigt wird.", style = WType.Caption)
+                s.tileOrder.forEachIndexed { i, t ->
+                    if (i > 0) ThinDivider()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(t.label, style = WType.Row, modifier = Modifier.weight(1f))
+                        if (t.hasMode) {
+                            val mode = if (t == DashboardTile.SNOW) s.snowMode else s.sunMode
+                            TextButton(onClick = { dlg = if (t == DashboardTile.SNOW) Dlg.SNOWMODE else Dlg.SUNMODE }) {
+                                Text(mode.label, color = if (mode == TileMode.OFF) WColors.TextTertiary else WColors.AccentLight)
+                            }
+                        } else {
+                            Switch(
+                                checked = t in s.tiles, onCheckedChange = { vm.setTile(t, it) },
+                                colors = SwitchDefaults.colors(checkedTrackColor = WColors.Accent, checkedThumbColor = Color.White, uncheckedTrackColor = WColors.Track),
+                            )
+                        }
+                        IconCircleButton(AppIcons.ChevronUp, "${t.label} nach oben", { vm.moveTile(t, -1) }, size = 34.dp,
+                            tint = if (i == 0) WColors.Track else WColors.TextSecondary)
+                        IconCircleButton(AppIcons.ChevronDown, "${t.label} nach unten", { vm.moveTile(t, 1) }, size = 34.dp,
+                            tint = if (i == s.tileOrder.lastIndex) WColors.Track else WColors.TextSecondary)
                     }
                 }
+                TextButton(onClick = { vm.resetTiles() }) { Text("Startseite zurücksetzen", color = WColors.AccentLight) }
                 NavRow("Kartenstil (Radar)", value = s.mapStyle.label) { dlg = Dlg.MAP }
             }
         }
@@ -237,6 +257,28 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onNavigate: (String) -
         Dlg.PRECIP -> ChoiceDialog("Niederschlag", PrecipUnit.entries.toList(), s.precipUnit, { it.label }, { v -> vm.updateSettings { it.setPrecipUnit(v) } }, { dlg = Dlg.NONE })
         Dlg.SNOW -> ChoiceDialog("Schneehöhe", SnowUnit.entries.toList(), s.snowUnit, { it.label }, { v -> vm.updateSettings { it.setSnowUnit(v) } }, { dlg = Dlg.NONE })
         Dlg.MAP -> ChoiceDialog("Kartenstil", MapStyle.entries.toList(), s.mapStyle, { it.label }, { v -> vm.updateSettings { it.setMapStyle(v) } }, { dlg = Dlg.NONE })
+        Dlg.SNOWMODE -> ChoiceDialog(
+            "Kachel „Schneehöhe & Wintersport“", TileMode.entries.toList(), s.snowMode, { it.label },
+            { v -> vm.updateSettings { it.setSnowMode(v) } }, { dlg = Dlg.NONE },
+            description = {
+                when (it) {
+                    TileMode.AUTO -> "November bis April oder wenn Schnee liegt/angesagt ist (empfohlen)"
+                    TileMode.ALWAYS -> "Ganzjährig anzeigen"
+                    TileMode.OFF -> "Nie anzeigen; Reiter „Schnee“ wird durch „Vorhersage“ ersetzt"
+                }
+            },
+        )
+        Dlg.SUNMODE -> ChoiceDialog(
+            "Kachel „Sonne & UV“", TileMode.entries.toList(), s.sunMode, { it.label },
+            { v -> vm.updateSettings { it.setSunMode(v) } }, { dlg = Dlg.NONE },
+            description = {
+                when (it) {
+                    TileMode.AUTO -> "Erscheint, wenn die Schnee-Kachel nicht angezeigt wird (Sommer)"
+                    TileMode.ALWAYS -> "Ganzjährig anzeigen"
+                    TileMode.OFF -> "Nie anzeigen"
+                }
+            },
+        )
         Dlg.NONE -> Unit
     }
 }

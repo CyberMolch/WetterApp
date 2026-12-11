@@ -485,34 +485,59 @@ private fun installLocation(style: Style, lat: Double, lon: Double) {
 // Vorschau auf der Startseite (statischer Kartenausschnitt mit aktuellem Radarbild)
 // ------------------------------------------------------------------------------------------------
 
+/**
+ * Radar-Vorschau der Startseite: bis zu 4 Kartenausschnitte der letzten Stunde (alle 20 Min.),
+ * die bei aktivierten Animationen nacheinander abgespielt werden. [onFrame] meldet die Uhrzeit.
+ */
 @Composable
-fun RadarPreview(lat: Double, lon: Double, modifier: Modifier = Modifier) {
+fun RadarPreview(lat: Double, lon: Double, modifier: Modifier = Modifier, onFrame: (String) -> Unit = {}) {
     val context = LocalContext.current
     val app = context.applicationContext as WetterApp
     val density = LocalDensity.current
-    val widthPx = with(density) { 180.dp.roundToPx() }
-    val heightPx = with(density) { 70.dp.roundToPx() }
+    val animate = de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled.current
+    val widthPx = with(density) { 360.dp.roundToPx() }
+    val heightPx = with(density) { 150.dp.roundToPx() }
     val key = Fmt.number(lat, 2) + Fmt.number(lon, 2)
-    val bitmap by produceState<ImageBitmap?>(null, key) {
+    val frames by produceState<List<Pair<Long, ImageBitmap>>>(emptyList(), key, animate) {
         while (true) {
             val timeline = app.container.weather.radarTimeline(lat, lon).getOrNull()
-            val frame = timeline?.frames?.lastOrNull { !it.isForecast }
+            val past = timeline?.frames?.filter { !it.isForecast }.orEmpty()
             val styleUrl = app.container.settings.current().mapStyle.url
-            if (timeline != null && frame != null) {
-                val bmp = snapshot(context, styleUrl, lat, lon, widthPx, heightPx, density.density, frame.tileUrl, timeline)
-                if (bmp != null) value = bmp.asImageBitmap()
+            if (timeline != null && past.isNotEmpty()) {
+                // Neuestes Bild zuerst erzeugen (sofort sichtbar), ältere danach für die Animation.
+                val latest = past.last()
+                val chosen = if (animate) past.filter { latest.time - it.time <= 60 * 60_000L && (latest.time - it.time) % (20 * 60_000L) < 60_000L } else listOf(latest)
+                val result = mutableListOf<Pair<Long, ImageBitmap>>()
+                for (f in chosen.sortedByDescending { it.time }) {
+                    val bmp = snapshot(context, styleUrl, lat, lon, widthPx, heightPx, density.density, f.tileUrl, timeline) ?: continue
+                    result.add(0, f.time to bmp.asImageBitmap())
+                    if (result.size == 1) value = result.toList()
+                }
+                if (result.isNotEmpty()) value = result.sortedBy { it.first }
             }
             delay(10 * 60_000L)
         }
     }
+    var index by remember { mutableIntStateOf(0) }
+    LaunchedEffect(frames.size, animate) {
+        index = frames.lastIndex.coerceAtLeast(0)
+        if (!animate || frames.size < 2) return@LaunchedEffect
+        while (true) {
+            delay(if (index == frames.lastIndex) 1800 else 700)
+            index = (index + 1) % frames.size
+        }
+    }
+    val current = frames.getOrNull(index)
+    LaunchedEffect(current?.first) {
+        current?.let { onFrame(Fmt.time(it.first, null) + " Uhr" + if (index == frames.lastIndex) " • neuestes Bild" else "") }
+    }
     Box(modifier) {
-        val b = bitmap
-        if (b != null) {
-            Image(b, "Radarvorschau", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (current != null) {
+            Image(current.second, "Radarvorschau", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Text(
-                "© DWD/RainViewer · OSM",
-                style = WType.Caption.copy(fontSize = 6.5.sp, color = Color(0xCCFFFFFF)),
-                modifier = Modifier.align(Alignment.TopEnd).background(Color(0x66000000)).padding(horizontal = 3.dp),
+                "© DWD/RainViewer · OpenFreeMap · OSM",
+                style = WType.Caption.copy(fontSize = 8.sp, color = Color(0xCCFFFFFF)),
+                modifier = Modifier.align(Alignment.TopEnd).background(Color(0x66000000)).padding(horizontal = 4.dp),
             )
         } else {
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF3C5A4B), Color(0xFF2B4A5A)))))
@@ -544,7 +569,7 @@ private suspend fun snapshot(
         )
     val options = MapSnapshotter.Options(w, h)
         .withStyleBuilder(builder)
-        .withCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(5.4).build())
+        .withCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(6.2).build())
         .withPixelRatio(pixelRatio)
         .withLogo(false)
     val snapshotter = MapSnapshotter(context, options)

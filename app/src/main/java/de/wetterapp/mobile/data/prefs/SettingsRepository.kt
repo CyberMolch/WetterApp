@@ -18,6 +18,7 @@ import de.wetterapp.mobile.domain.PrecipUnit
 import de.wetterapp.mobile.domain.ProviderId
 import de.wetterapp.mobile.domain.SnowUnit
 import de.wetterapp.mobile.domain.TempUnit
+import de.wetterapp.mobile.domain.TileMode
 import de.wetterapp.mobile.domain.WindUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -50,6 +51,9 @@ class SettingsRepository(private val context: Context) {
         val notifiedAlerts = stringSetPreferencesKey("notified_alert_ids")
         val pollenNotifiedDay = stringPreferencesKey("pollen_notified_day")
         val animations = booleanPreferencesKey("animations")
+        val tileOrder = stringPreferencesKey("dashboard_tile_order")
+        val snowMode = stringPreferencesKey("tile_snow_mode")
+        val sunMode = stringPreferencesKey("tile_sun_mode")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -68,8 +72,13 @@ class SettingsRepository(private val context: Context) {
             windUnit = enumOr(p[K.wind], WindUnit.KMH),
             precipUnit = enumOr(p[K.precip], PrecipUnit.MM),
             snowUnit = enumOr(p[K.snow], SnowUnit.CM),
-            tiles = p[K.tiles]?.mapNotNull { n -> DashboardTile.entries.firstOrNull { it.name == n } }?.toSet()
-                ?: DashboardTile.entries.toSet(),
+            tiles = p[K.tiles]?.let { DashboardTile.parseList(it.toList()).toSet() } ?: DashboardTile.entries.toSet(),
+            tileOrder = p[K.tileOrder]?.split(',')?.let { saved ->
+                val list = DashboardTile.parseList(saved)
+                list + DashboardTile.defaultOrder.filter { it !in list } // neue Kacheln hinten anfügen
+            } ?: DashboardTile.defaultOrder,
+            snowMode = enumOr(p[K.snowMode], TileMode.AUTO),
+            sunMode = enumOr(p[K.sunMode], TileMode.AUTO),
             useDeviceLocation = p[K.useGps] ?: true,
             mapStyle = enumOr(p[K.mapStyle], MapStyle.STANDARD),
             selectedPlaceId = p[K.selected],
@@ -113,9 +122,13 @@ class SettingsRepository(private val context: Context) {
     suspend fun setOnboardingDone() = context.dataStore.edit { it[K.onboarding] = true }
 
     suspend fun setTile(tile: DashboardTile, visible: Boolean) = context.dataStore.edit { p ->
-        val currentSet = p[K.tiles] ?: DashboardTile.entries.map { it.name }.toSet()
+        val currentSet = (p[K.tiles]?.let { DashboardTile.parseList(it.toList()) } ?: DashboardTile.entries).map { it.name }.toSet()
         p[K.tiles] = if (visible) currentSet + tile.name else currentSet - tile.name
     }
+
+    suspend fun setTileOrder(order: List<DashboardTile>) = context.dataStore.edit { it[K.tileOrder] = order.joinToString(",") { t -> t.name } }
+    suspend fun setSnowMode(m: TileMode) = context.dataStore.edit { it[K.snowMode] = m.name }
+    suspend fun setSunMode(m: TileMode) = context.dataStore.edit { it[K.sunMode] = m.name }
 
     suspend fun setSelectedPlace(id: String?) = context.dataStore.edit {
         if (id == null) it.remove(K.selected) else it[K.selected] = id

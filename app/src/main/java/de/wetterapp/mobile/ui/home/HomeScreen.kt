@@ -83,6 +83,7 @@ import de.wetterapp.mobile.domain.Fmt
 import de.wetterapp.mobile.domain.Geo
 import de.wetterapp.mobile.domain.HourlyPoint
 import de.wetterapp.mobile.domain.PollenData
+import de.wetterapp.mobile.domain.Seasonal
 import de.wetterapp.mobile.domain.PollenLevel
 import de.wetterapp.mobile.domain.PollenType
 import de.wetterapp.mobile.domain.ProviderOptions
@@ -191,22 +192,25 @@ fun HomeScreen(
                     if (state.weather.loading || state.weather.error == null) item { LoadingBox(text = "Lade Wetterdaten für ${place.name} …") }
                 } else {
                     item { Box(Modifier.appear(0)) { Hero(weather, units, now) } }
-                    val tiles = settings.tiles
-                    if (DashboardTile.HOURLY in tiles) item { Box(Modifier.appear(1)) { HourlyCard(weather, units, now, onForecast) } }
-                    if (DashboardTile.RADAR_SNOW in tiles) {
-                        item {
-                            Row(
-                                Modifier.appear(2).fillMaxWidth().padding(horizontal = WDims.ScreenPadding).height(118.dp),
-                                horizontalArrangement = Arrangement.spacedBy(WDims.CardGap),
-                            ) {
-                                RadarCard(state, weather, Modifier.weight(1f).fillMaxHeight(), onRadar)
-                                SnowCard(state.snow.data, state.snow.unsupported || (state.snow.error != null && state.snow.data == null), units, Modifier.weight(1f).fillMaxHeight(), onSnow)
+                    // Kacheln in der vom Nutzer gewählten Reihenfolge; Schnee/Sonne saisonal (Seasonal).
+                    Seasonal.visibleTiles(settings, state.snow.data).forEachIndexed { idx, tile ->
+                        val n = idx + 1
+                        when (tile) {
+                            DashboardTile.HOURLY -> item(key = "hourly") { Box(Modifier.appear(n)) { HourlyCard(weather, units, now, onForecast) } }
+                            DashboardTile.RADAR -> item(key = "radar") { Box(Modifier.appear(n)) { RadarCard(state, weather, onRadar) } }
+                            DashboardTile.SNOW -> item(key = "snow") {
+                                Box(Modifier.appear(n)) {
+                                    SnowCard(state.snow.data, state.snow.unsupported || (state.snow.error != null && state.snow.data == null), units, onSnow)
+                                }
+                            }
+                            DashboardTile.SUN -> item(key = "sun") { Box(Modifier.appear(n)) { SunCard(weather, units, now, onAstro) } }
+                            DashboardTile.POLLEN -> item(key = "pollen") { Box(Modifier.appear(n)) { PollenCard(state, onPollen) } }
+                            DashboardTile.DAILY -> item(key = "daily") { Box(Modifier.appear(n)) { DailyCard(weather, units, onForecast, onDay) } }
+                            DashboardTile.DETAILS -> item(key = "details") {
+                                Box(Modifier.appear(n)) { DetailStrip(weather, state, units, now, onForecast, onAstro, onAir) }
                             }
                         }
                     }
-                    if (DashboardTile.POLLEN in tiles) item { Box(Modifier.appear(3)) { PollenCard(state, onPollen) } }
-                    if (DashboardTile.DAILY in tiles) item { Box(Modifier.appear(4)) { DailyCard(weather, units, onForecast, onDay) } }
-                    if (DashboardTile.DETAILS in tiles) item { Box(Modifier.appear(5)) { DetailStrip(weather, state, units, now, onForecast, onAstro, onAir) } }
                     item { SourceFooter(weather, state) }
                 }
             }
@@ -409,7 +413,7 @@ private fun Hero(weather: WeatherData, units: Units, now: Long) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Stündliche Vorhersage mit Temperaturkurve
+// Stündliche Vorhersage mit Temperaturkurve (groß: 5 Stunden pro Bildschirmbreite, wischbar)
 // ------------------------------------------------------------------------------------------------
 
 @Composable
@@ -423,11 +427,13 @@ private fun HourlyCard(weather: WeatherData, units: Units, now: Long, onDetails:
     }
     GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding), onClick = onDetails) {
         CardHeader(AppIcons.Clock, "Stündliche Vorhersage", action = "Details", onAction = onDetails)
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(8.dp))
         if (hours.isEmpty()) {
             Text("Keine stündlichen Daten verfügbar.", style = WType.Meta)
         } else {
             HourlyStrip(hours, units, weather.timezone)
+            Spacer(Modifier.height(4.dp))
+            AutoText("Wischen für die nächsten 24 Stunden • Balken = Niederschlagswahrscheinlichkeit", WType.Caption, minSize = 8.sp)
         }
     }
 }
@@ -435,18 +441,19 @@ private fun HourlyCard(weather: WeatherData, units: Units, now: Long, onDetails:
 @Composable
 private fun HourlyStrip(hours: List<HourlyPoint>, units: Units, tz: String) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val gap = 5.dp
-        val cellW = (maxWidth - gap * 6) / 7
-        val cellH = 78.dp
+        val gap = 6.dp
+        val visible = 5
+        val cellW = (maxWidth - gap * (visible - 1)) / visible
+        val cellH = 120.dp
         val total = cellW * hours.size + gap * (hours.size - 1)
         val temps = hours.mapNotNull { it.temperature }
         val tMin = temps.minOrNull() ?: 0.0
         val tMax = temps.maxOrNull() ?: 0.0
-        // Kurvenbereich: 50 dp (wärmster Wert) bis 57 dp (kältester Wert) ab Zellenoberkante.
+        // Kurvenbereich: 70 dp (wärmster Wert) bis 80 dp (kältester Wert) ab Zellenoberkante.
         fun pointY(t: Double?): Dp {
-            if (t == null || tMax - tMin < 0.01) return 53.5.dp
+            if (t == null || tMax - tMin < 0.01) return 75.dp
             val f = ((t - tMin) / (tMax - tMin)).toFloat()
-            return 57.dp - (7.dp * f)
+            return 80.dp - (10.dp * f)
         }
         val animate = LocalAnimationsEnabled.current
         val draw = remember { Animatable(if (animate) 0f else 1f) }
@@ -460,60 +467,78 @@ private fun HourlyStrip(hours: List<HourlyPoint>, units: Units, tz: String) {
             Box(Modifier.width(total).height(cellH)) {
                 hours.forEachIndexed { i, h ->
                     val x = (cellW + gap) * i
-                    val now = i == 0
+                    val isNow = i == 0
                     Box(
                         Modifier.offset(x = x).width(cellW).height(cellH).clip(WDims.CellShape)
-                            .background(if (now) WColors.CellNowFill else WColors.CellFill.copy(alpha = 0.55f))
-                            .border(1.dp, if (now) WColors.CellNowBorder else WColors.CellBorder.copy(alpha = 0.7f), WDims.CellShape),
+                            .background(if (isNow) WColors.CellNowFill else WColors.CellFill.copy(alpha = 0.55f))
+                            .border(1.dp, if (isNow) WColors.CellNowBorder else WColors.CellBorder.copy(alpha = 0.7f), WDims.CellShape),
                     ) {
                         AutoText(
-                            if (now) "Jetzt" else Fmt.time(h.time, tz),
-                            if (now) WType.CellTime.copy(color = WColors.TextPrimary, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else WType.CellTime,
-                            Modifier.fillMaxWidth().offset(y = 5.dp), minSize = 8.sp, textAlign = TextAlign.Center,
+                            if (isNow) "Jetzt" else Fmt.time(h.time, tz),
+                            WType.CellTimeLarge.copy(
+                                color = if (isNow) WColors.TextPrimary else WColors.TextSecondary,
+                                fontWeight = if (isNow) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+                            ),
+                            Modifier.fillMaxWidth().offset(y = 8.dp), minSize = 9.sp, textAlign = TextAlign.Center,
                         )
-                        WeatherGlyph(h.condition, h.isDay, 15.dp, Modifier.align(Alignment.TopCenter).offset(y = 19.dp))
+                        WeatherGlyph(h.condition, h.isDay, 24.dp, Modifier.align(Alignment.TopCenter).offset(y = 27.dp))
                         AutoText(
-                            units.tempSigned(h.temperature).let { if (it.startsWith("+")) it else it },
-                            WType.CellTemp,
-                            Modifier.fillMaxWidth().offset(y = pointY(h.temperature) - 16.dp), minSize = 9.sp, textAlign = TextAlign.Center,
+                            units.tempSigned(h.temperature),
+                            WType.CellTempLarge,
+                            Modifier.fillMaxWidth().offset(y = pointY(h.temperature) - 23.dp), minSize = 10.sp, textAlign = TextAlign.Center,
                         )
                         Row(
-                            Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
+                            Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val snowy = (h.snowfall ?: 0.0) > 0.0 || h.condition.isSnowy
-                            Icon(if (snowy) AppIcons.Snowflake else AppIcons.Umbrella, null, tint = WColors.Curve, modifier = Modifier.size(10.dp))
-                            Spacer(Modifier.width(2.dp))
+                            Icon(if (snowy) AppIcons.Snowflake else AppIcons.Umbrella, null, tint = WColors.Curve, modifier = Modifier.size(12.dp))
+                            Spacer(Modifier.width(3.dp))
                             AutoText(
                                 h.precipitationProbability?.let { "${it.roundToInt()}%" } ?: units.precipitation(h.precipitation).replace(" mm", ""),
-                                WType.CellSmall, minSize = 7.sp,
+                                WType.CellSmallLarge, minSize = 8.sp,
                             )
                         }
                     }
                 }
-                // Temperaturkurve über alle Zellen
+                // Niederschlagsbalken + Temperaturkurve über alle Zellen
                 Canvas(Modifier.width(total).height(cellH)) {
+                    val progress = draw.value
+                    val barBottom = 96.dp.toPx()
+                    val barMax = 10.dp.toPx()
+                    val barW = (cellW * 0.42f).toPx()
+                    hours.forEachIndexed { i, h ->
+                        val prob = ((h.precipitationProbability ?: if ((h.precipitation ?: 0.0) > 0.05) 100.0 else 0.0) / 100.0).toFloat()
+                        if (prob > 0.02f) {
+                            val cx = ((cellW + gap) * i + cellW / 2).toPx()
+                            val bh = (barMax * prob * progress).coerceAtLeast(1.5.dp.toPx())
+                            drawRoundRect(
+                                WColors.Drop.copy(alpha = 0.35f + 0.5f * prob),
+                                topLeft = Offset(cx - barW / 2, barBottom - bh), size = androidx.compose.ui.geometry.Size(barW, bh),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+                            )
+                        }
+                    }
                     val path = Path()
                     val pts = hours.mapIndexed { i, h ->
                         val cx = ((cellW + gap) * i + cellW / 2).toPx()
                         Offset(cx, pointY(h.temperature).toPx())
                     }
                     pts.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-                    val progress = draw.value
                     if (progress >= 0.999f) {
-                        drawPath(path, WColors.Curve, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                        drawPath(path, WColors.Curve, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
                     } else {
                         val measure = PathMeasure()
                         measure.setPath(path, false)
                         val partial = Path()
                         measure.getSegment(0f, measure.length * progress, partial, true)
-                        drawPath(partial, WColors.Curve, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                        drawPath(partial, WColors.Curve, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
                     }
                     val reach = (pts.lastOrNull()?.x ?: 0f) * progress + 1f
                     pts.forEach { p ->
                         if (p.x <= reach) {
-                            drawCircle(WColors.CurvePoint.copy(alpha = 0.3f), 5.dp.toPx(), p)
-                            drawCircle(WColors.CurvePoint, 3.dp.toPx(), p)
+                            drawCircle(WColors.CurvePoint.copy(alpha = 0.3f), 6.dp.toPx(), p)
+                            drawCircle(WColors.CurvePoint, 3.5.dp.toPx(), p)
                         }
                     }
                 }
@@ -523,25 +548,33 @@ private fun HourlyStrip(hours: List<HourlyPoint>, units: Units, tz: String) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Radar- und Schneekarte
+// Radar (volle Breite, animierte Vorschau)
 // ------------------------------------------------------------------------------------------------
 
 @Composable
-private fun RadarCard(state: DashboardState, weather: WeatherData, modifier: Modifier, onClick: () -> Unit) {
+private fun RadarCard(state: DashboardState, weather: WeatherData, onClick: () -> Unit) {
     val place = state.place ?: return
     val snowy = weather.current?.condition?.isSnowy == true || (weather.hourly.firstOrNull { it.time >= System.currentTimeMillis() - 3_600_000 }?.snowfall ?: 0.0) > 0
-    GlassCard(modifier, onClick = onClick) {
-        CardHeader(AppIcons.Broadcast, "Wetterradar (Live)")
-        Spacer(Modifier.height(5.dp))
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF26413A))) {
-            RadarPreview(place.lat, place.lon, Modifier.fillMaxSize())
-            Box(
-                Modifier.align(Alignment.BottomStart).padding(5.dp).size(24.dp).clip(CircleShape).background(Color(0xCC0E1A2B)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(AppIcons.Play, "Radar abspielen", tint = Color.White, modifier = Modifier.size(12.dp)) }
+    GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding).height(232.dp), onClick = onClick) {
+        CardHeader(AppIcons.Broadcast, "Wetterradar (Live)", action = "Vollbild", onAction = onClick)
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF26413A))) {
+            var frameLabel by remember { mutableStateOf<String?>(null) }
+            RadarPreview(place.lat, place.lon, Modifier.fillMaxSize(), onFrame = { frameLabel = it })
             Row(
-                Modifier.align(Alignment.BottomEnd).padding(5.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC0E1A2B))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xCC0E1A2B))
+                    .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(26.dp).clip(CircleShape).background(WColors.Accent), contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.Play, "Radar öffnen", tint = Color.White, modifier = Modifier.size(13.dp))
+                }
+                Spacer(Modifier.width(7.dp))
+                Text(frameLabel ?: "Radar wird geladen …", style = WType.Caption.copy(color = Color.White, fontSize = 11.5.sp))
+            }
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xCC0E1A2B))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val liveAlpha = if (LocalAnimationsEnabled.current) {
@@ -549,42 +582,57 @@ private fun RadarCard(state: DashboardState, weather: WeatherData, modifier: Mod
                         0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "liveDot",
                     ).value
                 } else 1f
-                Box(Modifier.size(6.dp).graphicsLayer { alpha = liveAlpha }.clip(CircleShape).background(WColors.LiveRed))
-                Spacer(Modifier.width(4.dp))
-                Text("Live", style = WType.Caption.copy(color = Color.White, fontSize = 10.sp))
+                Box(Modifier.size(7.dp).graphicsLayer { alpha = liveAlpha }.clip(CircleShape).background(WColors.LiveRed))
+                Spacer(Modifier.width(5.dp))
+                Text("Live", style = WType.Caption.copy(color = Color.White, fontSize = 11.5.sp))
             }
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AutoText((if (snowy) "Schneefallradar" else "Niederschlagsradar") + " • Details", WType.Link, Modifier.weight(1f, fill = false), minSize = 8.sp)
-            Icon(AppIcons.ArrowRight, null, tint = WColors.TextLink, modifier = Modifier.size(12.dp))
+            AutoText((if (snowy) "Schneefallradar" else "Niederschlagsradar") + " • letzte Stunde • Details", WType.Link, Modifier.weight(1f, fill = false), minSize = 8.sp)
+            Icon(AppIcons.ArrowRight, null, tint = WColors.TextLink, modifier = Modifier.size(13.dp))
         }
     }
 }
 
+// ------------------------------------------------------------------------------------------------
+// Schnee (volle Breite, mit 10-Tage-Verlauf)
+// ------------------------------------------------------------------------------------------------
+
 @Composable
-private fun SnowCard(snow: SnowData?, unavailable: Boolean, units: Units, modifier: Modifier, onClick: () -> Unit) {
-    GlassCard(modifier, onClick = onClick) {
-        CardHeader(AppIcons.Snowflake, "Schneehöhe & Wintersport")
-        Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            MountainArt(Modifier.width(46.dp).height(38.dp))
-            Spacer(Modifier.width(9.dp))
+private fun SnowCard(snow: SnowData?, unavailable: Boolean, units: Units, onClick: () -> Unit) {
+    GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding), onClick = onClick) {
+        CardHeader(AppIcons.Snowflake, "Schneehöhe & Wintersport", action = "Details", onAction = onClick)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            MountainArt(Modifier.width(64.dp).height(54.dp))
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 if (snow == null) {
-                    AutoText(if (unavailable) "Keine Daten verfügbar" else "Lade …", WType.Meta, minSize = 9.sp)
+                    AutoText(if (unavailable) "Keine Daten verfügbar" else "Lade Schneedaten …", WType.Meta, minSize = 9.sp)
                 } else {
-                    SnowLine(units.snowValueOnly(snow.valleyDepthCm), units.snow.symbol, "im Tal")
+                    SnowLine(units.snowValueOnly(snow.valleyDepthCm), units.snow.symbol, "im Tal" + (snow.valleyElevation?.let { " (${it.roundToInt()} m)" } ?: ""))
                     if (snow.mountain != null && snow.mountainDepthCm != null) {
-                        SnowLine(units.snowValueOnly(snow.mountainDepthCm), units.snow.symbol, "am Berg")
+                        SnowLine(units.snowValueOnly(snow.mountainDepthCm), units.snow.symbol, "am Berg (${snow.mountain.name})")
                     } else {
-                        AutoText("Berg: keine Daten", WType.Caption, minSize = 8.sp)
+                        AutoText("Berg: keine Daten", WType.Meta, minSize = 9.sp)
                     }
-                    AutoText("Neuschnee: ${units.snowCm(snow.newSnow24hCm ?: 0.0, signed = true)}", WType.Meta.copy(fontSize = 11.sp), minSize = 8.sp)
                 }
             }
         }
-        Pill(Modifier.padding(top = 2.dp)) {
-            AutoText("Lifte: Keine Daten verfügbar", WType.Caption.copy(color = WColors.TextPrimary, fontSize = 11.sp), minSize = 8.sp)
+        if (snow != null) {
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth()) {
+                SnowStat("Neuschnee 24 h", units.snowCm(snow.newSnow24hCm ?: 0.0, signed = true), Modifier.weight(1f))
+                SnowStat("Prognose 72 h", units.snowCm(snow.expectedSnow72hCm ?: 0.0, signed = true), Modifier.weight(1f))
+                SnowStat("Nullgradgrenze", snow.freezingLevelM?.let { "${it.roundToInt()} m" } ?: "–", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(6.dp))
+            SnowSparkline(snow, units, Modifier.fillMaxWidth().height(46.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Pill {
+            AutoText("Lifte/Pisten: Keine Daten verfügbar • Modellwerte", WType.Caption.copy(color = WColors.TextPrimary, fontSize = 11.5.sp), minSize = 8.sp)
         }
     }
 }
@@ -593,11 +641,106 @@ private fun SnowCard(snow: SnowData?, unavailable: Boolean, units: Units, modifi
 private fun SnowLine(value: String, unit: String, suffix: String) {
     AutoText(
         buildAnnotatedString {
-            withStyle(SpanStyle(fontSize = WType.SnowBig.fontSize, fontWeight = WType.SnowBig.fontWeight)) { append("$value $unit") }
-            withStyle(SpanStyle(fontSize = WType.SnowUnit.fontSize, color = WColors.TextSecondary)) { append(" $suffix") }
+            withStyle(SpanStyle(fontSize = WType.SnowBigLarge.fontSize, fontWeight = WType.SnowBigLarge.fontWeight)) { append("$value $unit") }
+            withStyle(SpanStyle(fontSize = 12.sp, color = WColors.TextSecondary)) { append(" $suffix") }
         },
-        WType.SnowBig, minSize = 10.sp,
+        WType.SnowBigLarge, minSize = 11.sp,
     )
+}
+
+@Composable
+private fun SnowStat(label: String, value: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(label, style = WType.Caption)
+        Text(value, style = WType.RowBold.copy(fontSize = 14.sp))
+    }
+}
+
+/** Mini-Verlauf der Schneehöhe im Tal: 7 Tage zurück bis 3 Tage voraus, „Jetzt“ markiert. */
+@Composable
+private fun SnowSparkline(snow: SnowData, units: Units, modifier: Modifier) {
+    val now = System.currentTimeMillis()
+    val pts = snow.history.filter { it.time <= now + 3 * 86_400_000L }.filterIndexed { i, _ -> i % 3 == 0 }
+    val values = pts.map { (it.depthM ?: 0.0) * 100 }
+    if (values.size < 3) return
+    val max = values.maxOrNull()?.takeIf { it > 0.5 } ?: 1.0
+    val nowIdx = pts.indexOfLast { it.time <= now }
+    val animate = LocalAnimationsEnabled.current
+    val grow = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(snow.fetchedAt, animate) { if (animate) grow.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) else grow.snapTo(1f) }
+    Column(modifier) {
+        Canvas(Modifier.fillMaxWidth().weight(1f)) {
+            val w = size.width
+            val h = size.height
+            fun x(i: Int) = w * i / (values.size - 1).toFloat()
+            fun y(v: Double) = h - (h * 0.9f * (v / max).toFloat() * grow.value)
+            val line = Path()
+            values.forEachIndexed { i, v -> if (i == 0) line.moveTo(x(i), y(v)) else line.lineTo(x(i), y(v)) }
+            val area = Path().apply { addPath(line); lineTo(w, h); lineTo(0f, h); close() }
+            drawPath(area, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x66EAF5FF), Color(0x05EAF5FF))))
+            drawPath(line, Color(0xFFEAF5FF), style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
+            if (nowIdx in values.indices) {
+                val xx = x(nowIdx)
+                drawLine(WColors.AccentLight, Offset(xx, 0f), Offset(xx, h), 1.2.dp.toPx())
+                drawCircle(WColors.AccentLight, 3.dp.toPx(), Offset(xx, y(values[nowIdx])))
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Text("vor 7 Tagen", style = WType.Caption)
+            Spacer(Modifier.weight(1f))
+            Text("jetzt", style = WType.Caption.copy(color = WColors.AccentLight))
+            Spacer(Modifier.weight(0.35f))
+            Text("+3 Tage", style = WType.Caption)
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Sonne & UV (Sommer-Kachel, erscheint automatisch statt Schnee)
+// ------------------------------------------------------------------------------------------------
+
+private fun uvLevel(uv: Double?): Pair<String, Color> = when {
+    uv == null -> "keine Angabe" to WColors.TextTertiary
+    uv < 3 -> "niedrig" to Color(0xFF6CC474)
+    uv < 6 -> "mäßig" to Color(0xFFF0C230)
+    uv < 8 -> "hoch" to Color(0xFFF98439)
+    uv < 11 -> "sehr hoch" to Color(0xFFF94247)
+    else -> "extrem" to Color(0xFFB05BD6)
+}
+
+@Composable
+private fun SunCard(weather: WeatherData, units: Units, now: Long, onClick: () -> Unit) {
+    val hour = currentHour(weather, now)
+    val day = today(weather)
+    val uv = weather.current?.uvIndex ?: hour?.uvIndex
+    val (uvText, uvColor) = uvLevel(uv)
+    GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding), onClick = onClick) {
+        CardHeader(AppIcons.Sun, "Sonne & UV", action = "Details", onAction = onClick)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("UV-Index", style = WType.Caption)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(uv?.roundToInt()?.toString() ?: "–", style = WType.SnowBigLarge.copy(fontSize = 26.sp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(uvText, style = WType.Meta.copy(color = uvColor), modifier = Modifier.padding(bottom = 4.dp))
+                }
+                day?.uvIndexMax?.let { Text("max. heute ${it.roundToInt()}", style = WType.Caption) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Sonne", style = WType.Caption)
+                Text("↑ ${Fmt.time(day?.sunrise, weather.timezone)}", style = WType.RowBold.copy(fontSize = 14.sp))
+                Text("↓ ${Fmt.time(day?.sunset, weather.timezone)}", style = WType.RowBold.copy(fontSize = 14.sp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Sonnenstunden", style = WType.Caption)
+                Text(day?.sunshineDuration?.let { String.format(java.util.Locale.GERMANY, "%.1f h", it / 3600.0) } ?: "–", style = WType.RowBold.copy(fontSize = 14.sp))
+                day?.daylightDuration?.let { Text("Tag: ${String.format(java.util.Locale.GERMANY, "%.1f h", it / 3600.0)}", style = WType.Caption) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        ScaleBar(listOf(Color(0xFF6CC474), Color(0xFFF0C230), Color(0xFFF98439), Color(0xFFF94247), Color(0xFFB05BD6)), uv?.let { (it / 11.0).toFloat() })
+    }
 }
 
 // ------------------------------------------------------------------------------------------------

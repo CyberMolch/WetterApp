@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 (versionCode 4) – 2026-12-11
+
+- Übersichtlichere Startseite: stündliche Vorhersage deutlich größer (5 Stunden pro Bildschirmbreite, wischbar) mit Niederschlagsbalken
+- Wetterradar als eigene Kachel in voller Breite mit animierter Vorschau der letzten Stunde
+- Schneehöhe als eigene Kachel in voller Breite: Tal und Berg groß, Neuschnee 24 h, Prognose 72 h, Nullgradgrenze, 10-Tage-Verlauf
+- Neue Kachel „Sonne & UV“ (UV-Index mit Einstufung, Sonnenauf-/-untergang, Sonnenstunden)
+- Startseite anpassbar: jede Kachel ein-/ausblendbar und in der Reihenfolge änderbar
+- Schnee-Kachel mit Modus Automatisch (Nov.–Apr. oder bei Schnee), Immer oder Aus; im Sommer erscheint automatisch „Sonne & UV“
+- Ist Schnee ausgeblendet, ersetzt „Vorhersage“ den Reiter „Schnee“ in der Navigationsleiste
+
 ## 1.1.1 (versionCode 3) – 2026-12-10
 
 - Inhalte scrollen nicht mehr sichtbar unter der Statusleiste durch: Der Bereich der Statusleiste behält den App-Hintergrund, mit weichem Übergang darunter

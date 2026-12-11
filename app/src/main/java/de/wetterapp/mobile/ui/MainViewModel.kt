@@ -139,6 +139,23 @@ class MainViewModel(val container: AppContainer) : ViewModel() {
 
     fun setTile(tile: DashboardTile, visible: Boolean) = viewModelScope.launch { container.settings.setTile(tile, visible) }
 
+    fun moveTile(tile: DashboardTile, delta: Int) = viewModelScope.launch {
+        val order = settings.value.tileOrder.toMutableList()
+        val i = order.indexOf(tile)
+        val j = i + delta
+        if (i < 0 || j !in order.indices) return@launch
+        order.removeAt(i)
+        order.add(j, tile)
+        container.settings.setTileOrder(order)
+    }
+
+    fun resetTiles() = viewModelScope.launch {
+        container.settings.setTileOrder(DashboardTile.defaultOrder)
+        DashboardTile.entries.forEach { container.settings.setTile(it, true) }
+        container.settings.setSnowMode(de.wetterapp.mobile.domain.TileMode.AUTO)
+        container.settings.setSunMode(de.wetterapp.mobile.domain.TileMode.AUTO)
+    }
+
     fun onboardingDone() = viewModelScope.launch { container.settings.setOnboardingDone() }
 
     fun clearData() = viewModelScope.launch {

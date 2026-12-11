@@ -11,6 +11,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,24 +60,41 @@ fun SnowScreen(vm: MainViewModel) {
     val units by vm.units.collectAsStateWithLifecycle()
     val place = state.place
     val snow = state.snow.data
-    var areas by remember { mutableStateOf<List<SkiArea>?>(null) }
-    var areasError by remember { mutableStateOf<String?>(null) }
-    var filter by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<SkiArea?>(null) }
+    val selected by vm.skiArea.collectAsStateWithLifecycle()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<SkiArea>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    var searchError by remember { mutableStateOf<String?>(null) }
     var selectedSnow by remember { mutableStateOf<SnowData?>(null) }
     var selectedError by remember { mutableStateOf<String?>(null) }
+    var showSearch by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(place?.id) {
-        areas = null
-        areasError = null
-        selected = null
-        if (place != null) {
-            vm.container.weather.skiAreas(place)
-                .onSuccess { areas = it }
-                .onFailure { areasError = "Skigebietssuche nicht erreichbar (OpenStreetMap/Overpass)." }
+    // Kein automatisches Laden mehr: Suche nur auf Knopfdruck (nach Name oder optional im Umkreis).
+    fun searchByName() {
+        if (query.trim().length < 2) { searchError = "Bitte mindestens 2 Zeichen eingeben."; return }
+        keyboard?.hide()
+        scope.launch {
+            searching = true; searchError = null
+            vm.container.weather.searchSkiAreas(query)
+                .onSuccess { results = it; if (it.isEmpty()) searchError = "Nichts gefunden. Versuche den Namen des Skigebiets, Ortes oder Berges." }
+                .onFailure { searchError = it.message ?: "Suche fehlgeschlagen." }
+            searching = false
         }
     }
-    LaunchedEffect(selected) {
+    fun searchNearby() {
+        val p = place ?: return
+        scope.launch {
+            searching = true; searchError = null
+            vm.container.weather.skiAreas(p)
+                .onSuccess { results = it; if (it.isEmpty()) searchError = "Keine Skigebiete im Umkreis von 40 km gefunden." }
+                .onFailure { searchError = "Umkreissuche nicht erreichbar (OpenStreetMap). Bitte nach Namen suchen." }
+            searching = false
+        }
+    }
+
+    LaunchedEffect(selected?.id) {
         selectedSnow = null
         selectedError = null
         val a = selected ?: return@LaunchedEffect
@@ -89,44 +115,34 @@ fun SnowScreen(vm: MainViewModel) {
             item { SnowSummary(snow, units) }
             item { SnowCharts(snow, units) }
         }
-        item { SectionTitle("Skigebiete in der Nähe") }
+        item { SectionTitle("Mein Skigebiet / Berg") }
         item {
             ScreenCard {
-                OutlinedTextField(
-                    value = filter, onValueChange = { filter = it },
-                    label = { Text("Skigebiet suchen") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = WColors.Accent, unfocusedBorderColor = WColors.CardBorder),
-                )
-                Spacer(Modifier.height(6.dp))
-                val list = areas
-                when {
-                    areasError != null -> Text(areasError!!, style = WType.Meta)
-                    list == null -> LoadingBox(text = "Suche Skigebiete im Umkreis von 80 km …")
-                    list.isEmpty() -> Text("Keine Skigebiete im Umkreis von 80 km gefunden.", style = WType.Meta)
-                    else -> {
-                        val shown = list.filter { filter.isBlank() || it.name.contains(filter.trim(), ignoreCase = true) }.take(25)
-                        if (shown.isEmpty()) Text("Kein Treffer für „$filter“.", style = WType.Meta)
-                        shown.forEachIndexed { i, a ->
-                            if (i > 0) ThinDivider()
-                            NavRow(a.name, value = "${a.distanceKm.roundToInt()} km", icon = AppIcons.Mountain) { selected = a }
+                val sel = selected
+                if (sel == null) {
+                    Text(
+                        "Noch kein Skigebiet gewählt. Suche dein Skigebiet oder einen Berg per Name. Es wird dann hier " +
+                            "und auf der Startseite als „Berg“-Wert verwendet.",
+                        style = WType.Meta,
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MountainArt(Modifier.width(40.dp).height(34.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(sel.name, style = WType.Title)
+                            sel.subtitle?.let { Text(it, style = WType.Caption) }
                         }
                     }
-                }
-                Text("Skigebiete: © OpenStreetMap-Mitwirkende (ODbL), Abfrage über Overpass-API", style = WType.Caption)
-            }
-        }
-        selected?.let { a ->
-            item { SectionTitle(a.name) }
-            item {
-                ScreenCard {
-                    val s = selectedSnow
+                    Spacer(Modifier.height(6.dp))
+                    val sd = selectedSnow
                     when {
                         selectedError != null -> Text(selectedError!!, style = WType.Meta)
-                        s == null -> LoadingBox()
+                        sd == null -> LoadingBox()
                         else -> {
-                            InfoRow("Schneehöhe (Modell, ${s.valleyElevation?.roundToInt() ?: "–"} m)", units.snowCm(s.valleyDepthCm))
-                            InfoRow("Neuschnee letzte 24 h", units.snowCm(s.newSnow24hCm))
-                            InfoRow("Erwarteter Neuschnee 72 h", units.snowCm(s.expectedSnow72hCm))
+                            InfoRow("Schneehöhe (Modell, ${sd.valleyElevation?.roundToInt() ?: "–"} m)", units.snowCm(sd.valleyDepthCm))
+                            InfoRow("Neuschnee letzte 24 h", units.snowCm(sd.newSnow24hCm))
+                            InfoRow("Erwarteter Neuschnee 72 h", units.snowCm(sd.expectedSnow72hCm))
                         }
                     }
                     ThinDivider()
@@ -136,9 +152,52 @@ fun SnowScreen(vm: MainViewModel) {
                     InfoRow("Schneequalität", NO_DATA, valueColor = WColors.TextTertiary)
                     Text(
                         "Für Pisten-, Lift- und Loipenstatus gibt es keine kostenlose, frei nutzbare Datenquelle. " +
-                            "Die WetterApp zeigt deshalb keine geschätzten Werte an." + (a.website?.let { " Infos: $it" } ?: ""),
+                            "Die WetterApp zeigt deshalb keine geschätzten Werte an.",
                         style = WType.Caption,
                     )
+                    Row {
+                        TextButton(onClick = { showSearch = !showSearch }) { Text("Ändern", color = WColors.AccentLight) }
+                        TextButton(onClick = { vm.setSkiArea(null); results = null }) { Text("Entfernen", color = WColors.HighRed) }
+                    }
+                }
+                if (sel == null || showSearch) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = query, onValueChange = { query = it; searchError = null },
+                        label = { Text("Skigebiet, Ort oder Berg") },
+                        placeholder = { Text("z. B. Fichtelberg, Winterberg, Garmisch-Classic") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { searchByName() }),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = WColors.Accent, unfocusedBorderColor = WColors.CardBorder),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = { searchByName() }, enabled = !searching,
+                            colors = ButtonDefaults.buttonColors(containerColor = WColors.Accent),
+                        ) { Text("Suchen") }
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = { searchNearby() }, enabled = !searching) {
+                            Text("In der Nähe suchen", color = WColors.AccentLight)
+                        }
+                    }
+                    if (searching) LoadingBox(text = "Suche … (max. 20 Sekunden)")
+                    searchError?.let { Text(it, style = WType.Meta.copy(color = WColors.Sun)) }
+                    results?.take(15)?.forEachIndexed { i, a ->
+                        if (i > 0) ThinDivider()
+                        NavRow(
+                            a.name,
+                            value = if (a.distanceKm > 0) "${a.distanceKm.roundToInt()} km" else null,
+                            subtitle = a.subtitle,
+                            icon = AppIcons.Mountain,
+                        ) {
+                            vm.setSkiArea(a)
+                            results = null
+                            showSearch = false
+                            query = ""
+                        }
+                    }
+                    Text("Suche: OpenStreetMap Nominatim, Umkreis: Overpass-API • © OpenStreetMap-Mitwirkende (ODbL)", style = WType.Caption)
                 }
             }
         }

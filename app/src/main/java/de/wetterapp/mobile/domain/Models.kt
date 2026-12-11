@@ -202,6 +202,7 @@ data class SkiArea(
     val lon: Double,
     val distanceKm: Double,
     val website: String? = null,
+    val subtitle: String? = null,
 )
 
 @Serializable

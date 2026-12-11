@@ -21,6 +21,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -201,9 +202,10 @@ class WeatherRepository(
     }
 
     private suspend fun loadSnow(place: Place, force: Boolean) {
-        val key = "snow:${Geo.cacheKey(place.lat, place.lon)}"
+        val ski = settings.skiArea.first()
+        val key = "snow:${Geo.cacheKey(place.lat, place.lon)}:${ski?.id ?: "auto"}"
         val result = cached(key, SnowData.serializer(), if (force) 30 * MIN else 3 * 60 * MIN) {
-            registry.snow.fetch(place)
+            registry.snow.fetch(place, ski)
         }
         _state.update { if (it.place?.id == place.id) it.copy(snow = merge(it.snow, result)) else it }
     }
@@ -234,6 +236,20 @@ class WeatherRepository(
             is LoadResult.Failed -> r.cached?.let { Result.success(it) } ?: Result.failure(Exception(r.message))
             is LoadResult.Unsupported -> Result.failure(Exception(r.message))
         }
+    }
+
+    /** Nach Änderung des Skigebiets nur den Schneebereich neu laden. */
+    suspend fun refreshSnow() {
+        val place = _state.value.place ?: return
+        _state.update { it.copy(snow = it.snow.copy(loading = true)) }
+        loadSnow(place, force = true)
+    }
+
+    suspend fun searchSkiAreas(query: String): Result<List<SkiArea>> = try {
+        Result.success(registry.snow.searchSkiAreas(query, _state.value.place))
+    } catch (e: Throwable) {
+        if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
+        Result.failure(Exception(e.userMessage()))
     }
 
     suspend fun snowAt(area: SkiArea): Result<SnowData> {

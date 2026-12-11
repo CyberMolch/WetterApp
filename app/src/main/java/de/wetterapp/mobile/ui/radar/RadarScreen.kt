@@ -80,9 +80,9 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.snapshotter.MapSnapshotter
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.RasterLayer
@@ -380,11 +380,17 @@ private fun MapLibreView(
     onMap: (MapLibreMap) -> Unit,
     onStyle: (Style) -> Unit,
     modifier: Modifier = Modifier,
+    interactive: Boolean = true,
+    zoom: Double = 6.6,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val density = LocalDensity.current
-    val mapView = remember { MapView(context).apply { onCreate(null) } }
+    // TextureView-Modus für die Vorschau: verhält sich in scrollenden Listen zuverlässig.
+    val mapView = remember {
+        val options = MapLibreMapOptions.createFromAttributes(context).textureMode(!interactive)
+        MapView(context, options).apply { onCreate(null) }
+    }
     var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
     var loadedUrl by remember { mutableStateOf<String?>(null) }
 
@@ -410,6 +416,16 @@ private fun MapLibreView(
     LaunchedEffect(Unit) {
         mapView.getMapAsync { m ->
             m.uiSettings.isLogoEnabled = false
+            if (!interactive) {
+                // Reine Vorschau: keine Gesten, Attribution als eigener Text in der Karte
+                m.uiSettings.setAllGesturesEnabled(false)
+                m.uiSettings.isAttributionEnabled = false
+                m.uiSettings.isCompassEnabled = false
+                m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build()
+                mapRef = m
+                onMap(m)
+                return@getMapAsync
+            }
             m.uiSettings.isAttributionEnabled = true
             m.uiSettings.attributionGravity = Gravity.TOP or Gravity.START
             val top = with(density) { 96.dp.roundToPx() }
@@ -419,7 +435,7 @@ private fun MapLibreView(
             m.uiSettings.isRotateGesturesEnabled = false
             m.setMaxZoomPreference(12.0)
             m.setMinZoomPreference(2.0)
-            m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(6.6).build()
+            m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build()
             mapRef = m
             onMap(m)
         }
@@ -486,96 +502,79 @@ private fun installLocation(style: Style, lat: Double, lon: Double) {
 // ------------------------------------------------------------------------------------------------
 
 /**
- * Radar-Vorschau der Startseite: bis zu 4 Kartenausschnitte der letzten Stunde (alle 20 Min.),
- * die bei aktivierten Animationen nacheinander abgespielt werden. [onFrame] meldet die Uhrzeit.
+ * Radar-Vorschau der Startseite als nicht-interaktive Live-Karte (MapLibre, TextureView).
+ * Zeigt die letzte Stunde in 20-Minuten-Schritten; bei aktivierten Animationen läuft sie als Schleife.
+ * Ersetzt die frühere Snapshot-Lösung, die auf manchen Geräten nie fertig wurde.
  */
 @Composable
 fun RadarPreview(lat: Double, lon: Double, modifier: Modifier = Modifier, onFrame: (String) -> Unit = {}) {
     val context = LocalContext.current
     val app = context.applicationContext as WetterApp
-    val density = LocalDensity.current
     val animate = de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled.current
-    val widthPx = with(density) { 360.dp.roundToPx() }
-    val heightPx = with(density) { 150.dp.roundToPx() }
-    val key = Fmt.number(lat, 2) + Fmt.number(lon, 2)
-    val frames by produceState<List<Pair<Long, ImageBitmap>>>(emptyList(), key, animate) {
+    val settings by app.container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
+    val styleUrl = settings?.mapStyle?.url ?: MapStyle.STANDARD.url
+    var timeline by remember { mutableStateOf<RadarTimeline?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    var installedFor by remember { mutableStateOf<Pair<Style, Long>?>(null) }
+    var index by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(lat, lon) {
         while (true) {
-            val timeline = app.container.weather.radarTimeline(lat, lon).getOrNull()
-            val past = timeline?.frames?.filter { !it.isForecast }.orEmpty()
-            val styleUrl = app.container.settings.current().mapStyle.url
-            if (timeline != null && past.isNotEmpty()) {
-                // Neuestes Bild zuerst erzeugen (sofort sichtbar), ältere danach für die Animation.
-                val latest = past.last()
-                val chosen = if (animate) past.filter { latest.time - it.time <= 60 * 60_000L && (latest.time - it.time) % (20 * 60_000L) < 60_000L } else listOf(latest)
-                val result = mutableListOf<Pair<Long, ImageBitmap>>()
-                for (f in chosen.sortedByDescending { it.time }) {
-                    val bmp = snapshot(context, styleUrl, lat, lon, widthPx, heightPx, density.density, f.tileUrl, timeline) ?: continue
-                    result.add(0, f.time to bmp.asImageBitmap())
-                    if (result.size == 1) value = result.toList()
+            val r = app.container.weather.radarTimeline(lat, lon)
+            val t = r.getOrNull()
+            if (t != null) {
+                val past = t.frames.filter { !it.isForecast }
+                val latest = past.lastOrNull()
+                val chosen = if (latest == null) emptyList() else past.filter {
+                    latest.time - it.time <= 60 * 60_000L && (latest.time - it.time) % (20 * 60_000L) < 60_000L
                 }
-                if (result.isNotEmpty()) value = result.sortedBy { it.first }
-            }
+                if (chosen.isNotEmpty()) {
+                    timeline = t.copy(frames = chosen)
+                    failed = false
+                } else failed = timeline == null
+            } else failed = timeline == null
             delay(10 * 60_000L)
         }
     }
-    var index by remember { mutableIntStateOf(0) }
-    LaunchedEffect(frames.size, animate) {
-        index = frames.lastIndex.coerceAtLeast(0)
-        if (!animate || frames.size < 2) return@LaunchedEffect
+    LaunchedEffect(style, timeline) {
+        val s = style ?: return@LaunchedEffect
+        val t = timeline ?: return@LaunchedEffect
+        if (installedFor?.first === s && installedFor?.second == t.fetchedAt) return@LaunchedEffect
+        index = t.frames.lastIndex
+        installRadarLayers(s, t, index)
+        installLocation(s, lat, lon)
+        installedFor = s to t.fetchedAt
+    }
+    LaunchedEffect(installedFor, animate) {
+        val t = timeline ?: return@LaunchedEffect
+        if (installedFor == null) return@LaunchedEffect
         while (true) {
-            delay(if (index == frames.lastIndex) 1800 else 700)
-            index = (index + 1) % frames.size
+            val f = t.frames.getOrNull(index)
+            if (f != null) onFrame(Fmt.time(f.time, null) + " Uhr" + if (index == t.frames.lastIndex) " • neuestes Bild" else "")
+            style?.let { s ->
+                t.frames.indices.forEach { i ->
+                    s.getLayer("radar-layer-$i")?.setProperties(PropertyFactory.rasterOpacity(if (i == index) 0.85f else 0f))
+                }
+            }
+            if (!animate || t.frames.size < 2) break
+            delay(if (index == t.frames.lastIndex) 2000 else 800)
+            index = (index + 1) % t.frames.size
         }
     }
-    val current = frames.getOrNull(index)
-    LaunchedEffect(current?.first) {
-        current?.let { onFrame(Fmt.time(it.first, null) + " Uhr" + if (index == frames.lastIndex) " • neuestes Bild" else "") }
-    }
+    LaunchedEffect(failed) { if (failed) onFrame("Radar derzeit nicht verfügbar") }
+
     Box(modifier) {
-        if (current != null) {
-            Image(current.second, "Radarvorschau", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Text(
-                "© DWD/RainViewer · OpenFreeMap · OSM",
-                style = WType.Caption.copy(fontSize = 8.sp, color = Color(0xCCFFFFFF)),
-                modifier = Modifier.align(Alignment.TopEnd).background(Color(0x66000000)).padding(horizontal = 4.dp),
-            )
-        } else {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF3C5A4B), Color(0xFF2B4A5A)))))
-        }
+        MapLibreView(
+            styleUrl = styleUrl, lat = lat, lon = lon,
+            onMap = {}, onStyle = { style = it },
+            modifier = Modifier.fillMaxSize(), interactive = false, zoom = 6.2,
+        )
+        Text(
+            "© OpenFreeMap © OSM • ${timeline?.providerName ?: "Radar"}",
+            style = WType.Caption.copy(fontSize = 8.sp, color = Color(0xCCFFFFFF)),
+            modifier = Modifier.align(Alignment.TopEnd).background(Color(0x66000000)).padding(horizontal = 4.dp),
+        )
     }
 }
 
-private suspend fun snapshot(
-    context: android.content.Context,
-    styleUrl: String,
-    lat: Double,
-    lon: Double,
-    w: Int,
-    h: Int,
-    pixelRatio: Float,
-    tileUrl: String,
-    t: RadarTimeline,
-): Bitmap? = suspendCancellableCoroutine { cont ->
-    val tiles = TileSet("2.2.0", tileUrl).apply { setMaxZoom(t.maxZoom) }
-    val builder = Style.Builder().fromUri(styleUrl)
-        .withSource(RasterSource("radar", tiles, t.tileSize))
-        .withLayer(RasterLayer("radar-layer", "radar").withProperties(PropertyFactory.rasterOpacity(0.85f)))
-        .withSource(GeoJsonSource("me-src", Point.fromLngLat(lon, lat)))
-        .withLayer(
-            CircleLayer("me-dot", "me-src").withProperties(
-                PropertyFactory.circleRadius(4.5f), PropertyFactory.circleColor("#4FB3F6"),
-                PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(1.5f),
-            ),
-        )
-    val options = MapSnapshotter.Options(w, h)
-        .withStyleBuilder(builder)
-        .withCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(6.2).build())
-        .withPixelRatio(pixelRatio)
-        .withLogo(false)
-    val snapshotter = MapSnapshotter(context, options)
-    cont.invokeOnCancellation { runCatching { snapshotter.cancel() } }
-    snapshotter.start(
-        MapSnapshotter.SnapshotReadyCallback { snap -> if (cont.isActive) cont.resume(snap.bitmap) },
-        MapSnapshotter.ErrorHandler { _ -> if (cont.isActive) cont.resume(null) },
-    )
-}

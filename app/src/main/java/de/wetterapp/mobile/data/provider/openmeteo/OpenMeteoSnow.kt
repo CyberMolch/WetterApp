@@ -12,6 +12,7 @@ import de.wetterapp.mobile.domain.SnowPoint
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -28,23 +29,39 @@ class OpenMeteoSnowProvider(private val client: OkHttpClient) : SnowProvider {
     private val api = OpenMeteo.retrofit(client, "https://api.open-meteo.com/", OpenMeteoForecastApi::class.java)
     private val overpass = Overpass(client)
 
-    override suspend fun fetch(place: Place): SnowData = coroutineScope {
+    private val nominatim = Nominatim(client)
+
+    override suspend fun fetch(place: Place, skiArea: SkiArea?): SnowData = coroutineScope {
         val valley = async { query(place.lat, place.lon, null) }
-        val peak = runCatching { overpass.highestPeak(place.lat, place.lon, 15_000) }
-            .onFailure { android.util.Log.w("WetterApp", "Gipfelsuche fehlgeschlagen: ${it.message}") }
-            .getOrNull()
+        if (skiArea != null) {
+            // Gewähltes Skigebiet/Berg als Bergwert (Modellhöhe des Punktes)
+            val m = runCatching { query(skiArea.lat, skiArea.lon, null) }.getOrNull()
+            val ref = m?.let { MountainRef(skiArea.name, skiArea.lat, skiArea.lon, it.elevation ?: 0.0) }
+            return@coroutineScope build(valley.await(), m, ref, place.elevation)
+        }
+        // Ohne Auswahl: höchster Gipfel im Umkreis von 15 km – im Flachland (< 250 m) übersprungen,
+        // insgesamt höchstens 10 s, damit die Schneekachel nie hängen bleibt.
+        val peak = if ((place.elevation ?: 1000.0) < 250.0) null else withTimeoutOrNull(10_000) {
+            runCatching { overpass.highestPeak(place.lat, place.lon, 15_000) }
+                .onFailure { android.util.Log.w("WetterApp", "Gipfelsuche fehlgeschlagen: ${it.message}") }
+                .getOrNull()
+        }
         val mountain = peak?.takeIf { it.elevation > (place.elevation ?: 0.0) + 300 }?.let { p ->
             async { runCatching { query(p.lat, p.lon, p.elevation) }.getOrNull() }
         }
         build(valley.await(), mountain?.await(), peak, place.elevation)
     }
 
+    override suspend fun searchSkiAreas(query: String, near: Place?): List<SkiArea> = nominatim.search(query, near)
+
     override suspend fun snowAt(lat: Double, lon: Double, name: String): SnowData {
         val r = query(lat, lon, null)
         return build(r, null, null, r.elevation)
     }
 
-    override suspend fun skiAreas(lat: Double, lon: Double): List<SkiArea> = overpass.skiAreas(lat, lon, 60_000)
+    override suspend fun skiAreas(lat: Double, lon: Double): List<SkiArea> =
+        withTimeoutOrNull(20_000) { overpass.skiAreas(lat, lon, 40_000) }
+            ?: throw java.io.IOException("Zeitüberschreitung bei der Umkreissuche")
 
     private suspend fun query(lat: Double, lon: Double, elevation: Double?): OmForecast = api.forecast(
         lat = Geo.round4(lat), lon = Geo.round4(lon),
@@ -168,5 +185,49 @@ class Overpass(private val client: OkHttpClient) {
                 distanceKm = Geo.distanceKm(lat, lon, c.lat, c.lon), website = e.tag("website"),
             )
         }.distinctBy { it.name }.sortedBy { it.distanceKm }
+    }
+}
+
+@Serializable
+data class NominatimResult(
+    val place_id: Long = 0,
+    val lat: String = "0",
+    val lon: String = "0",
+    val name: String? = null,
+    val display_name: String = "",
+    val category: String? = null,
+    val type: String? = null,
+)
+
+/**
+ * Ortssuche über OpenStreetMap Nominatim (nur bei ausdrücklicher Suche, keine Autovervollständigung –
+ * gemäß Nutzungsrichtlinie, mit App-Kennung). Skigebiete werden vor anderen Treffern einsortiert.
+ */
+class Nominatim(private val client: OkHttpClient) {
+    suspend fun search(query: String, near: Place?): List<SkiArea> {
+        val q = query.trim()
+        if (q.length < 2) return emptyList()
+        val url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&accept-language=de&q=" +
+            URLEncoder.encode(q, "UTF-8").replace("+", "%20")
+        val text = withTimeout(15_000) { Http.getString(client, url) }
+        val list = Http.json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(NominatimResult.serializer()), text)
+        return list.mapNotNull { r ->
+            val la = r.lat.toDoubleOrNull() ?: return@mapNotNull null
+            val lo = r.lon.toDoubleOrNull() ?: return@mapNotNull null
+            val name = r.name?.takeIf { it.isNotBlank() } ?: r.display_name.substringBefore(',')
+            SkiArea(
+                id = "osm:${r.place_id}", name = name, lat = la, lon = lo,
+                distanceKm = near?.let { Geo.distanceKm(it.lat, it.lon, la, lo) } ?: 0.0,
+                subtitle = listOfNotNull(
+                    when {
+                        r.type == "winter_sports" -> "Skigebiet"
+                        r.type == "peak" -> "Berg"
+                        r.category == "aerialway" -> "Seilbahn/Lift"
+                        else -> null
+                    },
+                    r.display_name.split(',').drop(1).take(3).joinToString(",").trim().takeIf { it.isNotEmpty() },
+                ).joinToString(" • "),
+            )
+        }.sortedWith(compareByDescending<SkiArea> { it.subtitle?.startsWith("Skigebiet") == true || it.subtitle?.startsWith("Berg") == true })
     }
 }

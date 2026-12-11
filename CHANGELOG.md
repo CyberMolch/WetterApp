@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1 (versionCode 5) – 2026-12-11
+
+- Behoben: Radar-Vorschau auf der Startseite blieb auf manchen Geräten bei „Radar wird geladen …“ hängen – jetzt eine echte, nicht-interaktive Live-Karte (animiert, letzte Stunde)
+- Behoben: „+0 cm“ bei der Schneeprognose; ein Plus erscheint nur noch bei tatsächlichem Neuschnee
+- Skigebiet wird jetzt manuell gewählt (Suche nach Name über OpenStreetMap, optional Umkreissuche mit Zeitlimit) und als „Berg“-Wert auf der Startseite verwendet
+- Keine automatische Skigebiets- und Gipfelsuche mehr im Flachland; die Schneekachel lädt höchstens 10 Sekunden auf Gipfeldaten
+
 ## 1.2.0 (versionCode 4) – 2026-12-11
 
 - Übersichtlichere Startseite: stündliche Vorhersage deutlich größer (5 Stunden pro Bildschirmbreite, wischbar) mit Niederschlagsbalken

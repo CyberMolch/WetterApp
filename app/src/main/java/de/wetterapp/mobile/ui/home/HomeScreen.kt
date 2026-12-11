@@ -561,6 +561,8 @@ private fun RadarCard(state: DashboardState, weather: WeatherData, onClick: () -
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF26413A))) {
             var frameLabel by remember { mutableStateOf<String?>(null) }
             RadarPreview(place.lat, place.lon, Modifier.fillMaxSize(), onFrame = { frameLabel = it })
+            // Die Karte selbst nimmt keine Gesten an – Tippen öffnet das Vollbild-Radar.
+            Box(Modifier.matchParentSize().clickable(onClick = onClick))
             Row(
                 Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xCC0E1A2B))
                     .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
@@ -615,7 +617,7 @@ private fun SnowCard(snow: SnowData?, unavailable: Boolean, units: Units, onClic
                     if (snow.mountain != null && snow.mountainDepthCm != null) {
                         SnowLine(units.snowValueOnly(snow.mountainDepthCm), units.snow.symbol, "am Berg (${snow.mountain.name})")
                     } else {
-                        AutoText("Berg: keine Daten", WType.Meta, minSize = 9.sp)
+                        AutoText("Berg: Skigebiet unter „Schnee“ wählen", WType.Meta.copy(color = WColors.TextLink), minSize = 9.sp)
                     }
                 }
             }

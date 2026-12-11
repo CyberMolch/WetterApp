@@ -45,8 +45,12 @@ interface AirQualityProvider {
 }
 
 interface SnowProvider {
-    suspend fun fetch(place: Place): SnowData
+    /** [skiArea] = vom Nutzer gewähltes Skigebiet/Berg; dient als „Berg“-Referenz. */
+    suspend fun fetch(place: Place, skiArea: SkiArea?): SnowData
+    /** Umkreissuche (OSM/Overpass), nur auf ausdrücklichen Wunsch, mit Zeitlimit. */
     suspend fun skiAreas(lat: Double, lon: Double): List<SkiArea>
+    /** Suche nach Name (OSM/Nominatim), z. B. „Fichtelberg“ oder „Garmisch-Classic“. */
+    suspend fun searchSkiAreas(query: String, near: Place?): List<SkiArea>
     suspend fun snowAt(lat: Double, lon: Double, name: String): SnowData
 }
 

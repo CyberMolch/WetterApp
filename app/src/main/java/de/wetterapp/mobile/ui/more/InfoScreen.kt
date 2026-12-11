@@ -114,6 +114,11 @@ private val licenses = listOf(
 
 private val changelog = listOf(
     Block(
+        "1.2.1 (versionCode 5)",
+        "Radar-Vorschau als Live-Karte (behebt hängendes Laden), kein „+0 cm“ mehr, Skigebiet manuell per Suche wählbar " +
+            "und als Bergwert genutzt, keine endlose Suche im Flachland.",
+    ),
+    Block(
         "1.2.0 (versionCode 4)",
         "Größere stündliche Vorhersage mit Regenbalken, Radar und Schnee als große Kacheln, neue Kachel „Sonne & UV“, " +
             "Startseite sortier- und ausblendbar, Schnee saisonal automatisch; ohne Schnee erscheint „Vorhersage“ in der Leiste.",

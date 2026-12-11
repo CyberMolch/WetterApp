@@ -54,6 +54,7 @@ class SettingsRepository(private val context: Context) {
         val tileOrder = stringPreferencesKey("dashboard_tile_order")
         val snowMode = stringPreferencesKey("tile_snow_mode")
         val sunMode = stringPreferencesKey("tile_sun_mode")
+        val skiArea = stringPreferencesKey("ski_area_json")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -85,6 +86,14 @@ class SettingsRepository(private val context: Context) {
             onboardingDone = p[K.onboarding] ?: false,
             animations = p[K.animations] ?: true,
         )
+    }
+
+    val skiArea: Flow<de.wetterapp.mobile.domain.SkiArea?> = context.dataStore.data.map { p ->
+        p[K.skiArea]?.let { runCatching { Http.json.decodeFromString(de.wetterapp.mobile.domain.SkiArea.serializer(), it) }.getOrNull() }
+    }
+
+    suspend fun setSkiArea(area: de.wetterapp.mobile.domain.SkiArea?) = context.dataStore.edit {
+        if (area == null) it.remove(K.skiArea) else it[K.skiArea] = Http.json.encodeToString(de.wetterapp.mobile.domain.SkiArea.serializer(), area)
     }
 
     val gpsPlace: Flow<Place?> = context.dataStore.data.map { p ->

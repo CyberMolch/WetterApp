@@ -73,9 +73,15 @@ class Units(
 
     fun snowCm(cm: Double?, signed: Boolean = false): String {
         if (cm == null) return "–"
-        val sign = if (signed && cm > 0.04) "+" else ""
-        return if (snow == SnowUnit.INCH) sign + String.format(Locale.GERMANY, "%.1f in", cm / 2.54)
-        else sign + "${cm.roundToInt()} cm"
+        return if (snow == SnowUnit.INCH) {
+            val v = cm / 2.54
+            val txt = String.format(Locale.GERMANY, "%.1f in", v)
+            if (signed && v >= 0.05) "+$txt" else txt
+        } else {
+            // Vorzeichen nur, wenn nach dem Runden wirklich Neuschnee bleibt (kein „+0 cm“)
+            val v = Units.roundHalfAway(cm)
+            if (signed && v > 0) "+$v cm" else "$v cm"
+        }
     }
 
     fun snowValueOnly(cm: Double?): String {

@@ -97,6 +97,11 @@ for i, tab in enumerate(["Radar", "Schnee", "Pollen", "Mehr"], start=5):
         time.sleep(14 if tab == "Radar" else 8)
         shot(f"{i:02d}_{tab.lower()}")
         dump(f"{i:02d}_{tab.lower()}")
+        if tab == "Schnee":
+            if tap_text("Skigebiet, Ort oder Berg"):
+                time.sleep(1); sh("adb shell input text Fichtelberg"); time.sleep(1)
+                sh("adb shell input keyevent 66"); time.sleep(10)
+                shot(f"{i:02d}_schnee_suche")
         if tab in ("Schnee", "Pollen"):
             sh("adb shell input swipe 540 1900 540 700 600"); time.sleep(2); shot(f"{i:02d}_{tab.lower()}_b")
 

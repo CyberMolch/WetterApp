@@ -1,0 +1,9 @@
+{
+  "versionCode": 6,
+  "versionName": "1.0a",
+  "apkUrl": "https://raw.githubusercontent.com/CyberMolch/WetterApp/updates/WetterApp-Android-1.0a-release.apk",
+  "sha256": "3a0e26b284be845b230961be6761862906adedb457d849d70a5a6279c65c10b9",
+  "minSdk": 29,
+  "publishedAt": "2026-12-11",
+  "changelog": ["Inhalt scrollt nicht mehr unter oder durch die untere Navigationsleiste", "Versionsbezeichnung neu begonnen (Nachfolger von 1.2.1)"]
+}

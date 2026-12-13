@@ -37,7 +37,7 @@ sh(f"adb exec-out screencap -p > {OUT}/40_release_home.png")
 # Koordinaten der Reiter merken (UI-Dump funktioniert nur ohne Daueranimationen)
 xml = sh("adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml", timeout=90)
 coords = {}
-for t in ["Radar", "Schnee", "Pollen", "Mehr"]:
+for t in ["Radar", "Warnungen", "Pollen", "Mehr"]:
     m = re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % t, xml)
     if m:
         x1, y1, x2, y2 = map(int, m.groups()); coords[t] = ((x1 + x2) // 2, (y1 + y2) // 2)
@@ -53,7 +53,7 @@ time.sleep(12)
 sh(f"adb exec-out screencap -p > {OUT}/47_anim_home_a.png")
 time.sleep(0.7)
 sh(f"adb exec-out screencap -p > {OUT}/47_anim_home_b.png")
-for i, t in enumerate(["Radar", "Schnee", "Pollen", "Mehr"], start=41):
+for i, t in enumerate(["Radar", "Warnungen", "Pollen", "Mehr"], start=41):
     if t in coords:
         sh(f"adb shell input tap {coords[t][0]} {coords[t][1]}")
         time.sleep(10); sh(f"adb exec-out screencap -p > {OUT}/{i}_release_{t.lower()}.png")

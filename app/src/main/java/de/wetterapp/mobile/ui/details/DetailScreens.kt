@@ -288,7 +288,7 @@ private fun MoonPhase(phase: Double, modifier: Modifier) {
 // ------------------------------------------------------------------------------------------------
 
 @Composable
-fun WarningsScreen(vm: MainViewModel, onBack: () -> Unit, onSettings: () -> Unit) {
+fun WarningsScreen(vm: MainViewModel, onBack: (() -> Unit)?, onSettings: () -> Unit) {
     val state by vm.dashboard.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     var levelDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }

@@ -66,6 +66,8 @@ fun MoreScreen(vm: MainViewModel, onNavigate: (String) -> Unit) {
                 ThinDivider()
                 NavRow("Wettervorhersage", subtitle = "24/48 Stunden, 7/10/14 Tage, Diagramme", icon = AppIcons.Forecast) { onNavigate(Routes.FORECAST) }
                 ThinDivider()
+                NavRow("Schnee & Wintersport", subtitle = "Schneehöhe, Neuschnee, Skigebiet wählen", icon = AppIcons.Snowflake) { onNavigate(Routes.SNOW) }
+                ThinDivider()
                 NavRow("Luftqualität", icon = AppIcons.Leaf) { onNavigate(Routes.AIR) }
                 ThinDivider()
                 NavRow("Sonne & Mond", icon = AppIcons.Moon) { onNavigate(Routes.ASTRO) }

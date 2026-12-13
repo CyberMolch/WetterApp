@@ -97,7 +97,7 @@ object WDims {
     val CardGap = 10.dp
     val CellRadius = 10.dp
     val Border = 1.dp
-    val NavHeight = 56.dp
+    val NavHeight = 62.dp
     val CardShape = RoundedCornerShape(CardRadius)
     val CellShape = RoundedCornerShape(CellRadius)
 }
@@ -139,6 +139,20 @@ object WType {
     val Section = base.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = WColors.TextSecondary, letterSpacing = 0.4.sp)
     val Caption = base.copy(fontSize = 10.5.sp, color = WColors.TextTertiary, lineHeight = 13.sp)
     val ValueLarge = base.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
+
+    // Design 1.0b: Aktuelles Wetter über animierter Szene
+    private val heroShadow = androidx.compose.ui.graphics.Shadow(Color(0xA6000000), Offset(0f, 3f), 10f)
+    val HeroLabel = base.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = WColors.TextSecondary, letterSpacing = 0.8.sp, shadow = heroShadow)
+    val TemperatureHero = base.copy(
+        fontSize = 66.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp, lineHeight = 70.sp,
+        brush = Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE4ECF5), Color(0xFFB7C7D9))),
+        shadow = androidx.compose.ui.graphics.Shadow(Color(0x8C0A1628), Offset(0f, 4f), 16f),
+    )
+    val ConditionHero = base.copy(fontSize = 21.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp, shadow = heroShadow)
+    val HeroMeta = base.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = WColors.TextSecondary, lineHeight = 20.sp, shadow = heroShadow)
+    val Brand = base.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
+    val PlaceTitle = base.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
+    val StatusLine = base.copy(fontSize = 11.5.sp, color = WColors.TextSecondary, lineHeight = 15.sp, shadow = heroShadow)
 }
 
 @Composable

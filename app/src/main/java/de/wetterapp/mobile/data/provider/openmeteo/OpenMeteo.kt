@@ -13,6 +13,9 @@ import de.wetterapp.mobile.domain.AqSample
 import de.wetterapp.mobile.domain.CurrentWeather
 import de.wetterapp.mobile.domain.DailyPoint
 import de.wetterapp.mobile.domain.Geo
+import de.wetterapp.mobile.domain.GroundData
+import de.wetterapp.mobile.domain.MinutePoint
+import de.wetterapp.mobile.domain.SoilPoint
 import de.wetterapp.mobile.domain.HourlyPoint
 import de.wetterapp.mobile.domain.Place
 import de.wetterapp.mobile.domain.PollenConcentrationScale
@@ -53,6 +56,8 @@ interface OpenMeteoForecastApi {
         @Query("past_days") pastDays: Int = 1,
         @Query("timeformat") timeFormat: String = "unixtime",
         @Query("elevation") elevation: String? = null,
+        @Query("minutely_15") minutely15: String? = null,
+        @Query("forecast_minutely_15") forecastMinutely15: Int? = null,
     ): OmForecast
 }
 
@@ -91,6 +96,14 @@ data class OmForecast(
     val current: OmCurrent? = null,
     val hourly: OmHourly? = null,
     val daily: OmDaily? = null,
+    val minutely_15: OmMinutely? = null,
+)
+
+@Serializable
+data class OmMinutely(
+    val time: List<Long> = emptyList(),
+    val precipitation: List<Double?>? = null,
+    val snowfall: List<Double?>? = null,
 )
 
 @Serializable
@@ -131,6 +144,12 @@ data class OmHourly(
     val is_day: List<Int?>? = null,
     val freezing_level_height: List<Double?>? = null,
     val snow_depth: List<Double?>? = null,
+    val soil_temperature_0cm: List<Double?>? = null,
+    val soil_temperature_6cm: List<Double?>? = null,
+    val soil_temperature_18cm: List<Double?>? = null,
+    val soil_temperature_54cm: List<Double?>? = null,
+    val soil_moisture_0_to_1cm: List<Double?>? = null,
+    val soil_moisture_1_to_3cm: List<Double?>? = null,
 )
 
 @Serializable
@@ -346,6 +365,52 @@ class OpenMeteoWeatherProvider(client: OkHttpClient) : WeatherProvider {
     }
 }
 
+/**
+ * Boden- und Kurzfristdaten (Open-Meteo, kostenlos, ohne Schlüssel): Modell-Bodentemperatur in 0/6/18/54 cm,
+ * Bodenfeuchte der obersten Zentimeter und Niederschlag in 15-Minuten-Schritten (für „Beste Trockenzeit“).
+ */
+class OpenMeteoGroundProvider(client: OkHttpClient) {
+    private val api = OpenMeteo.retrofit(client, "https://api.open-meteo.com/", OpenMeteoForecastApi::class.java)
+
+    suspend fun fetch(place: Place): GroundData {
+        val r = api.forecast(
+            lat = Geo.round4(place.lat), lon = Geo.round4(place.lon),
+            current = null,
+            hourly = "soil_temperature_0cm,soil_temperature_6cm,soil_temperature_18cm,soil_temperature_54cm," +
+                "soil_moisture_0_to_1cm,soil_moisture_1_to_3cm",
+            daily = null, forecastDays = 2, pastDays = 0,
+            minutely15 = "precipitation,snowfall", forecastMinutely15 = 64,
+        )
+        val h = r.hourly
+        val soil = if (h == null) emptyList() else h.time.indices.map { i ->
+            with(OpenMeteo) {
+                SoilPoint(
+                    time = h.time[i] * 1000,
+                    temp0 = h.soil_temperature_0cm.at(i),
+                    temp6 = h.soil_temperature_6cm.at(i),
+                    temp18 = h.soil_temperature_18cm.at(i),
+                    temp54 = h.soil_temperature_54cm.at(i),
+                    moisture0to1 = h.soil_moisture_0_to_1cm.at(i),
+                    moisture1to3 = h.soil_moisture_1_to_3cm.at(i),
+                )
+            }
+        }
+        val m = r.minutely_15
+        val minutely = if (m == null) emptyList() else m.time.indices.map { i ->
+            with(OpenMeteo) { MinutePoint(m.time[i] * 1000, m.precipitation.at(i), m.snowfall.at(i)) }
+        }
+        if (soil.none { it.temp0 != null } && minutely.isEmpty()) throw ProviderUnavailableException("Keine Bodendaten verfügbar.")
+        return GroundData(
+            providerName = "Open-Meteo (Modell)",
+            attribution = "Boden & 15-Minuten-Niederschlag: Open-Meteo.com (CC BY 4.0), Modellwerte",
+            fetchedAt = System.currentTimeMillis(),
+            timezone = r.timezone,
+            soil = soil,
+            minutely = minutely,
+        )
+    }
+}
+
 class OpenMeteoAirQualityProvider(client: OkHttpClient) : AirQualityProvider {
     override val id = ProviderId.CAMS
     private val api = OpenMeteo.retrofit(client, "https://air-quality-api.open-meteo.com/", OpenMeteoAirApi::class.java)
@@ -446,6 +511,7 @@ class OpenMeteoGeocoding(client: OkHttpClient) : GeocodingProvider {
                 elevation = it.elevation,
                 timezone = it.timezone,
                 postcode = it.postcodes?.firstOrNull(),
+                district = it.admin2,
             )
         }
     }

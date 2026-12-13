@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         pendingRoute.value = intent?.getStringExtra(Notifier.EXTRA_ROUTE)
+        if (BuildConfig.DEBUG) de.wetterapp.mobile.ui.components.SceneDemo.apply(intent)
         val container = (application as WetterApp).container
         setContent {
             WetterTheme {
@@ -37,5 +38,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(Notifier.EXTRA_ROUTE)?.let { pendingRoute.value = it }
+        if (BuildConfig.DEBUG) de.wetterapp.mobile.ui.components.SceneDemo.apply(intent)
     }
 }

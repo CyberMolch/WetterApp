@@ -16,6 +16,8 @@ data class Place(
     val timezone: String? = null,
     val postcode: String? = null,
     val isCurrentLocation: Boolean = false,
+    /** Landkreis/Bezirk (z. B. „Landkreis Wittenberg“), sofern bekannt. */
+    val district: String? = null,
 ) {
     /** "Garmisch-Partenkirchen, Bayern" */
     val title: String get() = if (!region.isNullOrBlank() && region != name) "$name, $region" else name

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0b (versionCode 7) – 2026-12-13
+
+Neues Design nach Entwurf (alle bisherigen Funktionen bleiben erhalten):
+
+- „Aktuelles Wetter“ mit animiertem, wetterabhängigem Hintergrund: Himmel nach Wetter und Tageszeit, Sonne/Mond mit Leuchten, Sterne, ziehende Wolken, fallender Schnee/Regen/Hagel, Nebelschwaden, Windschlieren, Blitze; Landschaft nach Höhe (Flachland mit Baumreihe, Hügelland, Berge) mit Schneedecke, wenn Schnee liegt
+- Kopfzeile mit App-Logo, Ort mit Postleitzahl, Landkreis und Gelände/Höhe („Flachland (75 m ü. NN)“)
+- Amtliche Warnung als Banner mit DWD-Warnstufe („Stufe 2 von 4“), Gültigkeit und Kurztext
+- Infoleiste: Wind mit Böen, Luftfeuchte mit Niederschlagsmenge, Schneehöhe (bzw. UV-Index ohne Schnee), Bodentemperatur
+- Live-Wetterradar als Kachel: dunkle Karte mit Ortsnamen, LIVE-Kennzeichen, Radar-Typ wählbar (DWD / RainViewer mit Schnee), Maßstab, Zeitleiste der letzten 2 Stunden mit Play/Pause, Farblegende
+- Stündliche Vorhersage: Temperaturkurve mit Farbverlauf, Niederschlag in 15-Minuten-Balken, Windrichtung und -stärke, „Beste Trockenzeit“
+- Neue Kachel „Boden & Pollen“: Bodentemperatur/Bodenfrost, geschätzte Frosttiefe und Bodenfeuchte (Modellwerte, gekennzeichnet) neben der Pollenbelastung
+- 7-Tage-Trend mit Gelände im Titel
+- Untere Leiste: Wetter · Radar · Warnungen · Pollen · Mehr; „Schnee & Wintersport“ über die Startseiten-Kachel (saisonal automatisch) und unter „Mehr“
+- Reihenfolge der Startseiten-Kacheln einmalig auf die neue Standardreihenfolge gesetzt (Sichtbarkeit und Modi bleiben)
+- Neue kostenlose Datenfelder (Open-Meteo, ohne Schlüssel): Bodentemperatur 0/6/18/54 cm, Bodenfeuchte, 15-Minuten-Niederschlag; Landkreis aus der Ortssuche
+- Datenbank-Migration 1 → 2 (Landkreis bei Favoriten), Favoriten bleiben erhalten
+
 ## 1.0a (versionCode 6) – 2026-12-11
 
 - Versionsbezeichnung neu begonnen: Nachfolger von 1.2.1. Der interne versionCode zählt weiter (6), damit die App weiterhin als Update über ältere Versionen installiert werden kann.

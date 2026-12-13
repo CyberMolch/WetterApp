@@ -3,6 +3,7 @@ package de.wetterapp.mobile.ui.home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -17,11 +18,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,16 +61,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -81,21 +92,25 @@ import de.wetterapp.mobile.domain.EaqiLevel
 import de.wetterapp.mobile.domain.Feature
 import de.wetterapp.mobile.domain.Fmt
 import de.wetterapp.mobile.domain.Geo
+import de.wetterapp.mobile.domain.Ground
+import de.wetterapp.mobile.domain.GroundData
 import de.wetterapp.mobile.domain.HourlyPoint
+import de.wetterapp.mobile.domain.MinutePoint
+import de.wetterapp.mobile.domain.Place
 import de.wetterapp.mobile.domain.PollenData
-import de.wetterapp.mobile.domain.Seasonal
 import de.wetterapp.mobile.domain.PollenLevel
-import de.wetterapp.mobile.domain.PollenType
+import de.wetterapp.mobile.domain.PollenScale
 import de.wetterapp.mobile.domain.ProviderOptions
+import de.wetterapp.mobile.domain.Seasonal
 import de.wetterapp.mobile.domain.SnowData
 import de.wetterapp.mobile.domain.Units
+import de.wetterapp.mobile.domain.WeatherAlert
 import de.wetterapp.mobile.domain.WeatherCondition
 import de.wetterapp.mobile.domain.WeatherData
 import de.wetterapp.mobile.ui.MainViewModel
 import de.wetterapp.mobile.ui.components.AutoText
 import de.wetterapp.mobile.ui.components.CardHeader
 import de.wetterapp.mobile.ui.components.ChoiceDialog
-import de.wetterapp.mobile.ui.components.FlowerArt
 import de.wetterapp.mobile.ui.components.GlassCard
 import de.wetterapp.mobile.ui.components.IconCircleButton
 import de.wetterapp.mobile.ui.components.LoadingBox
@@ -108,15 +123,19 @@ import de.wetterapp.mobile.ui.components.ThinDivider
 import de.wetterapp.mobile.ui.components.VerticalDivider
 import de.wetterapp.mobile.ui.components.WeatherArt
 import de.wetterapp.mobile.ui.components.WeatherGlyph
+import de.wetterapp.mobile.ui.components.WeatherScene
 import de.wetterapp.mobile.ui.components.appear
-import de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled
 import de.wetterapp.mobile.ui.components.scaleColor
 import de.wetterapp.mobile.ui.icons.AppIcons
 import de.wetterapp.mobile.ui.radar.RadarPreview
+import de.wetterapp.mobile.ui.radar.radarScale
+import de.wetterapp.mobile.ui.radar.rememberRadarPreviewState
+import de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled
 import de.wetterapp.mobile.ui.theme.WColors
 import de.wetterapp.mobile.ui.theme.WDims
 import de.wetterapp.mobile.ui.theme.WType
 import kotlinx.coroutines.delay
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -143,6 +162,7 @@ fun HomeScreen(
     val locationMessage by vm.locationMessage.collectAsStateWithLifecycle()
     val online by vm.online.collectAsStateWithLifecycle()
     var showProviderPicker by remember { mutableStateOf(false) }
+    var showRadarPicker by remember { mutableStateOf(false) }
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(30_000)
@@ -156,28 +176,14 @@ fun HomeScreen(
             contentPadding = PaddingValues(bottom = 0.dp),
             verticalArrangement = Arrangement.spacedBy(WDims.CardGap),
         ) {
-            item {
-                Header(
-                    state = state,
-                    now = now,
-                    online = online,
-                    onTitle = onOpenLocations,
-                    onSource = { showProviderPicker = true },
-                    onSearch = onSearch,
-                    onBell = onWarnings,
-                )
-            }
+            item { Header(state, onTitle = onOpenLocations, onSearch = onSearch, onBell = onWarnings) }
             val place = state.place
             if (place == null) {
-                item {
-                    NoPlaceCard(locating = locating, onLocate = onRequestLocation, onSearch = onSearch)
-                }
+                item { NoPlaceCard(locating = locating, onLocate = onRequestLocation, onSearch = onSearch) }
             } else {
                 locationMessage?.let { msg ->
                     item { MessageCard(msg, actionLabel = "OK", onAction = { vm.clearLocationMessage() }) }
                 }
-                val alerts = state.alerts.data?.alerts.orEmpty()
-                if (alerts.isNotEmpty()) item { AlertBanner(alerts.size, alerts.first().event, alerts.first().severity.level, alerts.first().expires, place.timezone, onWarnings) }
                 val weather = state.weather.data
                 if (state.weather.error != null) {
                     item {
@@ -189,23 +195,33 @@ fun HomeScreen(
                     }
                 }
                 if (weather == null) {
+                    val alerts = state.alerts.data?.alerts.orEmpty()
+                    if (alerts.isNotEmpty()) item { AlertBanner(alerts, place.timezone, now, onWarnings) }
                     if (state.weather.loading || state.weather.error == null) item { LoadingBox(text = "Lade Wetterdaten für ${place.name} …") }
                 } else {
-                    item { Box(Modifier.appear(0)) { Hero(weather, units, now) } }
+                    item(key = "current") {
+                        Box(Modifier.appear(0)) {
+                            CurrentWeather(state, weather, units, now, online, onSource = { showProviderPicker = true }, onWarnings = onWarnings, onAstro = onAstro)
+                        }
+                    }
                     // Kacheln in der vom Nutzer gewählten Reihenfolge; Schnee/Sonne saisonal (Seasonal).
                     Seasonal.visibleTiles(settings, state.snow.data).forEachIndexed { idx, tile ->
                         val n = idx + 1
                         when (tile) {
-                            DashboardTile.HOURLY -> item(key = "hourly") { Box(Modifier.appear(n)) { HourlyCard(weather, units, now, onForecast) } }
-                            DashboardTile.RADAR -> item(key = "radar") { Box(Modifier.appear(n)) { RadarCard(state, weather, onRadar) } }
+                            DashboardTile.RADAR -> item(key = "radar") {
+                                Box(Modifier.appear(n)) { RadarCard(state, weather.timezone, onRadar, onChooseSource = { showRadarPicker = true }) }
+                            }
+                            DashboardTile.HOURLY -> item(key = "hourly") {
+                                Box(Modifier.appear(n)) { HourlyCard(weather, state.ground.data, units, now, onForecast) }
+                            }
+                            DashboardTile.POLLEN -> item(key = "pollen") { Box(Modifier.appear(n)) { GroundPollenCard(state, units, now, onPollen) } }
+                            DashboardTile.DAILY -> item(key = "daily") { Box(Modifier.appear(n)) { DailyCard(weather, place, units, onForecast, onDay) } }
                             DashboardTile.SNOW -> item(key = "snow") {
                                 Box(Modifier.appear(n)) {
                                     SnowCard(state.snow.data, state.snow.unsupported || (state.snow.error != null && state.snow.data == null), units, onSnow)
                                 }
                             }
                             DashboardTile.SUN -> item(key = "sun") { Box(Modifier.appear(n)) { SunCard(weather, units, now, onAstro) } }
-                            DashboardTile.POLLEN -> item(key = "pollen") { Box(Modifier.appear(n)) { PollenCard(state, onPollen) } }
-                            DashboardTile.DAILY -> item(key = "daily") { Box(Modifier.appear(n)) { DailyCard(weather, units, onForecast, onDay) } }
                             DashboardTile.DETAILS -> item(key = "details") {
                                 Box(Modifier.appear(n)) { DetailStrip(weather, state, units, now, onForecast, onAstro, onAir) }
                             }
@@ -234,75 +250,105 @@ fun HomeScreen(
             onDismiss = { showProviderPicker = false },
         )
     }
+    if (showRadarPicker) {
+        ChoiceDialog(
+            title = "Radar-Typ",
+            options = ProviderOptions.radar,
+            selected = settings.radarProvider,
+            label = { it.displayName },
+            description = { ProviderOptions.description(it, Feature.RADAR) },
+            onSelect = { vm.setProvider("radar", it) },
+            onDismiss = { showRadarPicker = false },
+        )
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
-// Kopfzeile
+// Kopfzeile: Logo + App-Name | Ort, PLZ, Landkreis, Gelände | Suche, Glocke
 // ------------------------------------------------------------------------------------------------
 
+private fun placeTitle(place: Place?): String =
+    if (place == null) "Ort wählen" else listOfNotNull(place.name, place.postcode?.takeIf { it.isNotBlank() }).joinToString(", ")
+
+private fun placeSubtitle(place: Place?, weather: WeatherData?): String {
+    if (place == null) return "Kein Ort gewählt"
+    val area = place.district?.takeIf { it.isNotBlank() && it != place.name } ?: place.region ?: place.country
+    val elev = place.elevation ?: weather?.elevation
+    val terrain = Ground.terrain(elev)?.let { t -> if (elev != null) "$t (${elev.roundToInt()} m ü. NN)" else t }
+    return listOfNotNull(area, terrain).joinToString(" • ").ifBlank { place.title }
+}
+
 @Composable
-private fun Header(state: DashboardState, now: Long, online: Boolean, onTitle: () -> Unit, onSource: () -> Unit, onSearch: () -> Unit, onBell: () -> Unit) {
+private fun Header(state: DashboardState, onTitle: () -> Unit, onSearch: () -> Unit, onBell: () -> Unit) {
     val place = state.place
-    val weather = state.weather.data
-    val fetched = state.weather.fetchedAt
-    val stale = state.weather.isStale(WeatherRepository.STALE_WEATHER, now)
     Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-        Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 14.dp, bottom = 10.dp)) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(AppIcons.Pin, null, tint = WColors.Pin, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                // Die Unterzeile darf unter den Symbolen durchlaufen, der Titel nicht.
-                Row(Modifier.padding(end = 92.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onTitle), verticalAlignment = Alignment.CenterVertically) {
-                    AutoText(place?.title ?: "Ort wählen", WType.Title, Modifier.weight(1f, fill = false), minSize = 13.sp)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(AppIcons.ChevronDown, "Ort wechseln", tint = WColors.TextSecondary, modifier = Modifier.size(18.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
+            val wide = maxWidth >= 380.dp
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppLogo(Modifier.size(30.dp))
+                if (wide) {
+                    Spacer(Modifier.width(7.dp))
+                    Text("WetterApp", style = WType.Brand)
                 }
-                Spacer(Modifier.height(2.dp))
-                // Eine Zeile wie in der Vorlage: Standort • Aktualisierung • Quelle ▾ (antippen = Anbieter wählen)
-                val sub = buildAnnotatedString {
-                    val grey = SpanStyle(color = if (stale || !online) WColors.Sun else WColors.TextTertiary)
-                    withStyle(SpanStyle(color = WColors.TextTertiary)) {
-                        append(if (place?.isCurrentLocation == true) "Aktueller Standort" else place?.country ?: "Kein Ort")
-                        append(" • ")
+                Spacer(Modifier.width(8.dp))
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClick = onTitle).padding(vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(AppIcons.Pin, null, tint = WColors.Pin, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        AutoText(placeTitle(place), WType.PlaceTitle, Modifier.weight(1f, fill = false), minSize = 12.sp)
+                        Icon(AppIcons.TriangleDown, "Ort wechseln", tint = WColors.TextSecondary, modifier = Modifier.size(18.dp))
                     }
-                    withStyle(grey) {
-                        when {
-                            !online -> append("Offline • Stand: " + if (fetched == null) "unbekannt" else Fmt.relative(fetched, now))
-                            state.refreshing && fetched == null -> append("Wird geladen …")
-                            fetched != null -> append("Aktualisiert ${Fmt.relative(fetched, now)}")
-                            else -> append("Noch keine Daten")
-                        }
-                    }
-                    if (weather != null) {
-                        withStyle(SpanStyle(color = WColors.TextTertiary)) { append(" • ") }
-                        withStyle(SpanStyle(color = WColors.TextSource)) { append("Quelle: ${weather.providerName} (Kostenlos) ▾") }
-                    }
+                    AutoText(
+                        placeSubtitle(place, state.weather.data), WType.Subtitle.copy(fontSize = 11.5.sp, color = WColors.TextSecondary),
+                        minSize = 8.sp, textAlign = TextAlign.Center,
+                    )
                 }
-                AutoText(
-                    sub, WType.Subtitle,
-                    Modifier.clip(RoundedCornerShape(4.dp)).clickable(enabled = weather != null, onClick = onSource),
-                    minSize = 9.sp,
-                )
-                if (stale) {
-                    Text("Daten veraltet – zum Aktualisieren nach unten ziehen", style = WType.Caption.copy(color = WColors.Sun))
+                IconCircleButton(AppIcons.Search, "Ort suchen", onSearch, size = 40.dp)
+                Box {
+                    IconCircleButton(AppIcons.Bell, "Unwetterwarnungen", onBell, size = 40.dp)
+                    val alerts = state.alerts.data?.alerts.orEmpty()
+                    val dotColor = if (alerts.isEmpty()) WColors.AccentLight else WColors.WarningColors[alerts.maxOf { it.severity.level }] ?: WColors.HighRed
+                    Box(
+                        Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 7.dp).size(9.dp).clip(CircleShape).background(dotColor)
+                            .border(1.5.dp, WColors.BgTopRight, CircleShape),
+                    )
                 }
             }
-          }
-          Row(Modifier.align(Alignment.TopEnd).offset(y = (-11).dp)) {
-            IconCircleButton(AppIcons.Search, "Ort suchen", onSearch, size = 42.dp)
-            Box {
-                IconCircleButton(AppIcons.Bell, "Unwetterwarnungen", onBell, size = 42.dp)
-                val alerts = state.alerts.data?.alerts.orEmpty()
-                val dotColor = if (alerts.isEmpty()) WColors.AccentLight else WColors.WarningColors[alerts.maxOf { it.severity.level }] ?: WColors.HighRed
-                Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 7.dp).size(9.dp).clip(CircleShape).background(dotColor)
-                        .border(1.5.dp, WColors.BgTopRight, CircleShape),
-                )
-            }
-          }
         }
         ThinDivider(color = WColors.HeaderDivider.copy(alpha = 0.7f))
+    }
+}
+
+/** App-Logo: Globus mit kreisendem Radarstrahl (bei aktivierten Animationen). */
+@Composable
+fun AppLogo(modifier: Modifier = Modifier) {
+    val animate = LocalAnimationsEnabled.current
+    val sweep = if (animate) rememberInfiniteTransition(label = "logo").animateFloat(
+        0f, 360f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "sweep",
+    ) else null
+    Canvas(modifier) {
+        val r = size.minDimension / 2
+        val c = center
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF6FD0FF), Color(0xFF2A7CC4), Color(0xFF0E2F57)), center = c + Offset(-r * 0.3f, -r * 0.3f), radius = r * 1.5f), r, c)
+        val line = Color(0x88DDF2FF)
+        val sw = r * 0.07f
+        drawCircle(line, r * 0.98f, c, style = Stroke(sw))
+        drawOval(line, topLeft = Offset(c.x - r * 0.45f, c.y - r), size = Size(r * 0.9f, r * 2f), style = Stroke(sw))
+        drawLine(line, Offset(c.x - r, c.y), Offset(c.x + r, c.y), sw)
+        drawLine(line, Offset(c.x - r * 0.86f, c.y - r * 0.5f), Offset(c.x + r * 0.86f, c.y - r * 0.5f), sw * 0.8f)
+        drawLine(line, Offset(c.x - r * 0.86f, c.y + r * 0.5f), Offset(c.x + r * 0.86f, c.y + r * 0.5f), sw * 0.8f)
+        rotate(sweep?.value ?: 300f, c) {
+            drawArc(
+                Brush.sweepGradient(listOf(Color(0x0080FFD0), Color(0x0080FFD0), Color(0x9980FFD0)), center = c),
+                startAngle = 250f, sweepAngle = 60f, useCenter = true,
+                topLeft = Offset(c.x - r, c.y - r), size = Size(r * 2, r * 2),
+            )
+            drawLine(Color(0xFFB8FFE6), c, Offset(c.x + r * 0.95f * kotlin.math.cos(Math.toRadians(310.0)).toFloat(), c.y + r * 0.95f * kotlin.math.sin(Math.toRadians(310.0)).toFloat()), sw * 1.2f, StrokeCap.Round)
+        }
+        drawCircle(Color.White, r * 0.1f, c)
     }
 }
 
@@ -330,27 +376,74 @@ private fun NoPlaceCard(locating: Boolean, onLocate: () -> Unit, onSearch: () ->
     }
 }
 
+// ------------------------------------------------------------------------------------------------
+// Amtliche Warnung
+// ------------------------------------------------------------------------------------------------
+
+/** „heute 18:00 Uhr“, „morgen 06:00 Uhr“ oder „Fr., 11. Dez., 18:00“. */
+private fun untilLabel(ms: Long, tz: String?, now: Long): String {
+    val zone = Fmt.zone(tz)
+    val d = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+    val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    return when (d) {
+        today -> "heute ${Fmt.time(ms, tz)} Uhr"
+        today.plusDays(1) -> "morgen ${Fmt.time(ms, tz)} Uhr"
+        else -> Fmt.dateTimeShort(ms, tz)
+    }
+}
+
+private fun firstSentence(text: String, max: Int = 110): String {
+    val t = text.replace('\n', ' ').trim()
+    val cut = t.indexOf(". ").takeIf { it in 10..max } ?: -1
+    val s = if (cut > 0) t.substring(0, cut) else t
+    return if (s.length > max) s.take(max - 1).trimEnd() + "…" else s
+}
+
 @Composable
-private fun AlertBanner(count: Int, event: String, level: Int, expires: Long?, tz: String?, onClick: () -> Unit) {
+private fun AlertBanner(alerts: List<WeatherAlert>, tz: String?, now: Long, onClick: () -> Unit) {
+    val sorted = alerts.sortedByDescending { it.severity.level }
+    val top = sorted.first()
+    val level = top.severity.level
     val color = WColors.WarningColors[level] ?: WColors.HighRed
+    val events = sorted.map { it.event.trim().uppercase(Locale.GERMANY) }.distinct()
+    val title = buildString {
+        append("AMTLICHE WARNUNG (DWD): ")
+        append(events.take(2).joinToString(" & "))
+        if (level in 1..4) append(" (STUFE $level VON 4)")
+        if (events.size > 2) append(" +${events.size - 2}")
+    }
+    val sub = listOfNotNull(
+        top.expires?.let { "Gültig bis ${untilLabel(it, tz, now)}" },
+        top.description.takeIf { it.isNotBlank() }?.let { firstSentence(it) } ?: top.headline.takeIf { it.isNotBlank() },
+    ).joinToString(" • ")
+    val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding).clip(RoundedCornerShape(12.dp))
-            .background(color.copy(alpha = 0.16f)).border(1.dp, color.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding)
+            .shadow(10.dp, shape, ambientColor = color, spotColor = color)
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.22f), Color(0xE6101A28))))
+            .border(1.5.dp, color.copy(alpha = 0.9f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(AppIcons.Warning, null, tint = color, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        AutoText(
-            "Amtliche Warnung: $event" + (expires?.let { " bis ${Fmt.dateTimeShort(it, tz)}" } ?: "") + if (count > 1) " (+${count - 1})" else "",
-            WType.Body.copy(fontSize = 12.5.sp), Modifier.weight(1f), minSize = 10.sp,
-        )
+        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+            Icon(AppIcons.Warning, null, tint = color, modifier = Modifier.size(28.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = WType.RowBold.copy(color = color, fontSize = 13.sp, lineHeight = 16.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(sub, style = WType.Body.copy(color = WColors.TextPrimary.copy(alpha = 0.92f), lineHeight = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
         Icon(AppIcons.ChevronRight, null, tint = WColors.TextSecondary, modifier = Modifier.size(16.dp))
     }
 }
 
 // ------------------------------------------------------------------------------------------------
-// Aktuelles Wetter (Hero)
+// Aktuelles Wetter über animierter, wetterabhängiger Szene
 // ------------------------------------------------------------------------------------------------
 
 private fun currentHour(weather: WeatherData, now: Long): HourlyPoint? =
@@ -362,237 +455,272 @@ private fun today(weather: WeatherData): DailyPoint? {
 }
 
 @Composable
-private fun Hero(weather: WeatherData, units: Units, now: Long) {
+private fun CurrentWeather(
+    state: DashboardState,
+    weather: WeatherData,
+    units: Units,
+    now: Long,
+    online: Boolean,
+    onSource: () -> Unit,
+    onWarnings: () -> Unit,
+    onAstro: () -> Unit,
+) {
     val cur = weather.current
     val hour = currentHour(weather, now)
     val day = today(weather)
-    val condition = cur?.condition?.takeIf { it != WeatherCondition.UNKNOWN } ?: hour?.condition ?: WeatherCondition.UNKNOWN
-    val isDay = cur?.isDay ?: hour?.isDay ?: true
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val artW: Dp = (maxWidth * 0.31f).coerceIn(100.dp, 132.dp)
-        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            WeatherArt(condition, isDay, Modifier.width(artW).height(artW * 0.86f))
-            Spacer(Modifier.width(18.dp))
-            Column(Modifier.weight(1f)) {
-                val tempText = units.tempPrecise(cur?.temperature ?: hour?.temperature)
-                if (LocalAnimationsEnabled.current) {
-                    AnimatedContent(
-                        targetState = tempText,
-                        transitionSpec = {
-                            (slideInVertically(tween(380)) { it / 2 } + fadeIn(tween(380))) togetherWith
-                                (slideOutVertically(tween(300)) { -it / 2 } + fadeOut(tween(300)))
-                        },
-                        label = "temp",
-                    ) { t -> AutoText(t, WType.Temperature, minSize = 34.sp) }
-                } else {
-                    AutoText(tempText, WType.Temperature, minSize = 34.sp)
-                }
-                AutoText(condition.label, WType.Condition, minSize = 12.sp)
-                Spacer(Modifier.height(7.dp))
-                Pill {
-                    Text("▲", style = WType.Pill.copy(color = WColors.HighRed, fontSize = 11.sp))
-                    Spacer(Modifier.width(5.dp))
-                    AutoText("Höchst: ${units.tempSignedUnit(day?.tempMax)}", WType.Pill, minSize = 9.sp)
-                    Text("  •  ", style = WType.Pill.copy(color = WColors.TextTertiary))
-                    Text("▼", style = WType.Pill.copy(color = WColors.LowBlue, fontSize = 11.sp))
-                    Spacer(Modifier.width(5.dp))
-                    AutoText("Tiefst: ${units.tempSignedUnit(day?.tempMin)}", WType.Pill, minSize = 9.sp)
-                }
-                Spacer(Modifier.height(5.dp))
-                val feels = cur?.feelsLike ?: hour?.feelsLike
-                val precip = hour?.precipitationProbability
-                val parts = buildList {
-                    if (feels != null) add("Gefühlt: ${units.tempSignedUnit(feels).removePrefix("+")}")
-                    if (precip != null) add("Niederschlag: ${precip.roundToInt()}%")
-                    else if (hour?.precipitation != null) add("Niederschlag: ${units.precipitation(hour.precipitation)}")
-                }
-                AutoText(parts.joinToString("  •  "), WType.Meta, minSize = 9.sp)
+    val demo = de.wetterapp.mobile.ui.components.SceneDemo
+    val condition = demo.condition.value
+        ?: cur?.condition?.takeIf { it != WeatherCondition.UNKNOWN } ?: hour?.condition ?: WeatherCondition.UNKNOWN
+    val isDay = demo.night.value?.not() ?: cur?.isDay ?: hour?.isDay ?: true
+    val soil = state.ground.data?.soilAt(now)
+    val snowCm = state.snow.data?.valleyDepthCm ?: hour?.snowDepth?.times(100)
+    val snowOnGround = demo.snow.value ?: ((snowCm ?: 0.0) >= 0.5)
+    val wind = cur?.windSpeed ?: hour?.windSpeed
+    val windDir = cur?.windDirection ?: hour?.windDirection
+    val elevation = demo.elevation.value ?: state.place?.elevation ?: weather.elevation
+    val alerts = state.alerts.data?.alerts.orEmpty()
+
+    Box(Modifier.fillMaxWidth()) {
+        WeatherScene(condition, isDay, elevation, snowOnGround, wind, windDir, Modifier.matchParentSize())
+        Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+            StatusLine(state, weather, now, online, onSource)
+            if (alerts.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                AlertBanner(alerts, weather.timezone, now, onWarnings)
             }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val artW: Dp = (maxWidth * 0.40f).coerceIn(124.dp, 176.dp)
+                Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("AKTUELLES WETTER", style = WType.HeroLabel)
+                        val tempText = units.tempSignedUnit(cur?.temperature ?: hour?.temperature)
+                        if (LocalAnimationsEnabled.current) {
+                            AnimatedContent(
+                                targetState = tempText,
+                                transitionSpec = {
+                                    (slideInVertically(tween(380)) { it / 2 } + fadeIn(tween(380))) togetherWith
+                                        (slideOutVertically(tween(300)) { -it / 2 } + fadeOut(tween(300)))
+                                },
+                                label = "temp",
+                            ) { t -> AutoText(t, WType.TemperatureHero, minSize = 40.sp) }
+                        } else {
+                            AutoText(tempText, WType.TemperatureHero, minSize = 40.sp)
+                        }
+                        AutoText(condition.label, WType.ConditionHero, minSize = 14.sp)
+                        Spacer(Modifier.height(4.dp))
+                        val feels = cur?.feelsLike ?: hour?.feelsLike
+                        AutoText(
+                            buildAnnotatedString {
+                                withStyle(SpanStyle(color = WColors.HighRed)) { append("▲ ") }
+                                append(units.tempSignedUnit(day?.tempMax))
+                                withStyle(SpanStyle(color = WColors.TextTertiary)) { append("  •  ") }
+                                withStyle(SpanStyle(color = WColors.LowBlue)) { append("▼ ") }
+                                append(units.tempSignedUnit(day?.tempMin))
+                                if (feels != null) {
+                                    withStyle(SpanStyle(color = WColors.TextTertiary)) { append("  •  ") }
+                                    append("Gefühlt: ${units.tempSignedUnit(feels)}")
+                                }
+                            },
+                            WType.HeroMeta, minSize = 10.sp,
+                        )
+                    }
+                    WeatherArt(condition, isDay, Modifier.width(artW).height(artW * 0.86f))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            InfoStrip(weather, hour, units, snowCm, soil?.temp0, onAstro)
         }
     }
 }
 
-// ------------------------------------------------------------------------------------------------
-// Stündliche Vorhersage mit Temperaturkurve (groß: 5 Stunden pro Bildschirmbreite, wischbar)
-// ------------------------------------------------------------------------------------------------
+@Composable
+private fun StatusLine(state: DashboardState, weather: WeatherData, now: Long, online: Boolean, onSource: () -> Unit) {
+    val place = state.place
+    val fetched = state.weather.fetchedAt
+    val stale = state.weather.isStale(WeatherRepository.STALE_WEATHER, now)
+    val warn = stale || !online
+    val text = buildAnnotatedString {
+        append(if (place?.isCurrentLocation == true) "Aktueller Standort" else place?.country ?: "Gewählter Ort")
+        append(" • ")
+        withStyle(SpanStyle(color = if (warn) WColors.Sun else WColors.TextSecondary)) {
+            when {
+                !online -> append("Offline • Stand: " + if (fetched == null) "unbekannt" else Fmt.relative(fetched, now))
+                state.refreshing && fetched == null -> append("Wird geladen …")
+                fetched != null -> append("Aktualisiert ${Fmt.relative(fetched, now)}")
+                else -> append("Noch keine Daten")
+            }
+        }
+        append(" • ")
+        withStyle(SpanStyle(color = WColors.TextSource)) { append("Quelle: ${weather.providerName} (Kostenlos) ▾") }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        AutoText(text, WType.StatusLine.copy(textAlign = TextAlign.Center), Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSource).padding(4.dp), minSize = 8.sp)
+        if (stale) Text("Daten veraltet – zum Aktualisieren nach unten ziehen", style = WType.Caption.copy(color = WColors.Sun))
+    }
+}
 
 @Composable
-private fun HourlyCard(weather: WeatherData, units: Units, now: Long, onDetails: () -> Unit) {
-    val start = weather.hourly.indexOfLast { it.time <= now }.coerceAtLeast(0)
-    val hours = weather.hourly.drop(start).take(24).mapIndexed { i, h ->
-        if (i == 0 && weather.current != null) h.copy(
-            temperature = weather.current.temperature ?: h.temperature,
-            condition = weather.current.condition.takeIf { it != WeatherCondition.UNKNOWN } ?: h.condition,
-        ) else h
-    }
-    GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding), onClick = onDetails) {
-        CardHeader(AppIcons.Clock, "Stündliche Vorhersage", action = "Details", onAction = onDetails)
-        Spacer(Modifier.height(8.dp))
-        if (hours.isEmpty()) {
-            Text("Keine stündlichen Daten verfügbar.", style = WType.Meta)
+private fun InfoStrip(weather: WeatherData, hour: HourlyPoint?, units: Units, snowCm: Double?, soilTemp: Double?, onUv: () -> Unit) {
+    val cur = weather.current
+    val wind = cur?.windSpeed ?: hour?.windSpeed
+    val gust = cur?.windGust ?: hour?.windGust
+    val dir = cur?.windDirection ?: hour?.windDirection
+    val hum = cur?.humidity ?: hour?.humidity
+    val precip = hour?.precipitation ?: cur?.precipitation
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding).clip(shape)
+            .background(Color(0xBF0F1A29)).border(1.dp, Color(0x664B5F78), shape)
+            .padding(horizontal = 6.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val windText = buildString {
+            append("${units.windSpeed(wind)} ${Geo.compass(dir)}")
+            if (gust != null && wind != null && gust > wind + 3) append(" (Böen ${units.windSpeed(gust).substringBefore(' ')})")
+        }
+        StripItem(AppIcons.Wind, WColors.AccentLight, windText, Modifier.weight(1.5f), null)
+        StripItem(AppIcons.Drop, WColors.Drop, Fmt.percent(hum) + (precip?.let { " (${units.precipitation(it)})" } ?: ""), Modifier.weight(1.15f), null)
+        if ((snowCm ?: 0.0) >= 0.5) {
+            StripItem(AppIcons.Snowflake, Color(0xFFBFE3FF), "${units.snowCm(snowCm)} Schnee", Modifier.weight(1f), null)
         } else {
-            HourlyStrip(hours, units, weather.timezone)
-            Spacer(Modifier.height(4.dp))
-            AutoText("Wischen für die nächsten 24 Stunden • Balken = Niederschlagswahrscheinlichkeit", WType.Caption, minSize = 8.sp)
+            val uv = cur?.uvIndex ?: hour?.uvIndex
+            StripItem(AppIcons.Sun, WColors.Sun, if (uv != null) "UV-Index ${uv.roundToInt()}" else "UV: k. A.", Modifier.weight(1f), onUv)
         }
+        StripItem(AppIcons.Thermometer, WColors.TextSecondary, "Boden: ${units.tempSignedUnit(soilTemp)}", Modifier.weight(1.05f), null)
     }
 }
 
 @Composable
-private fun HourlyStrip(hours: List<HourlyPoint>, units: Units, tz: String) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val gap = 6.dp
-        val visible = 5
-        val cellW = (maxWidth - gap * (visible - 1)) / visible
-        val cellH = 120.dp
-        val total = cellW * hours.size + gap * (hours.size - 1)
-        val temps = hours.mapNotNull { it.temperature }
-        val tMin = temps.minOrNull() ?: 0.0
-        val tMax = temps.maxOrNull() ?: 0.0
-        // Kurvenbereich: 70 dp (wärmster Wert) bis 80 dp (kältester Wert) ab Zellenoberkante.
-        fun pointY(t: Double?): Dp {
-            if (t == null || tMax - tMin < 0.01) return 75.dp
-            val f = ((t - tMin) / (tMax - tMin)).toFloat()
-            return 80.dp - (10.dp * f)
-        }
-        val animate = LocalAnimationsEnabled.current
-        val draw = remember { Animatable(if (animate) 0f else 1f) }
-        LaunchedEffect(hours.firstOrNull()?.time, animate) {
-            if (animate) {
-                draw.snapTo(0f)
-                draw.animateTo(1f, tween(1100, delayMillis = 200, easing = FastOutSlowInEasing))
-            } else draw.snapTo(1f)
-        }
-        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Box(Modifier.width(total).height(cellH)) {
-                hours.forEachIndexed { i, h ->
-                    val x = (cellW + gap) * i
-                    val isNow = i == 0
-                    Box(
-                        Modifier.offset(x = x).width(cellW).height(cellH).clip(WDims.CellShape)
-                            .background(if (isNow) WColors.CellNowFill else WColors.CellFill.copy(alpha = 0.55f))
-                            .border(1.dp, if (isNow) WColors.CellNowBorder else WColors.CellBorder.copy(alpha = 0.7f), WDims.CellShape),
-                    ) {
-                        AutoText(
-                            if (isNow) "Jetzt" else Fmt.time(h.time, tz),
-                            WType.CellTimeLarge.copy(
-                                color = if (isNow) WColors.TextPrimary else WColors.TextSecondary,
-                                fontWeight = if (isNow) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
-                            ),
-                            Modifier.fillMaxWidth().offset(y = 8.dp), minSize = 9.sp, textAlign = TextAlign.Center,
-                        )
-                        WeatherGlyph(h.condition, h.isDay, 24.dp, Modifier.align(Alignment.TopCenter).offset(y = 27.dp))
-                        AutoText(
-                            units.tempSigned(h.temperature),
-                            WType.CellTempLarge,
-                            Modifier.fillMaxWidth().offset(y = pointY(h.temperature) - 23.dp), minSize = 10.sp, textAlign = TextAlign.Center,
-                        )
-                        Row(
-                            Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val snowy = (h.snowfall ?: 0.0) > 0.0 || h.condition.isSnowy
-                            Icon(if (snowy) AppIcons.Snowflake else AppIcons.Umbrella, null, tint = WColors.Curve, modifier = Modifier.size(12.dp))
-                            Spacer(Modifier.width(3.dp))
-                            AutoText(
-                                h.precipitationProbability?.let { "${it.roundToInt()}%" } ?: units.precipitation(h.precipitation).replace(" mm", ""),
-                                WType.CellSmallLarge, minSize = 8.sp,
-                            )
-                        }
-                    }
-                }
-                // Niederschlagsbalken + Temperaturkurve über alle Zellen
-                Canvas(Modifier.width(total).height(cellH)) {
-                    val progress = draw.value
-                    val barBottom = 96.dp.toPx()
-                    val barMax = 10.dp.toPx()
-                    val barW = (cellW * 0.42f).toPx()
-                    hours.forEachIndexed { i, h ->
-                        val prob = ((h.precipitationProbability ?: if ((h.precipitation ?: 0.0) > 0.05) 100.0 else 0.0) / 100.0).toFloat()
-                        if (prob > 0.02f) {
-                            val cx = ((cellW + gap) * i + cellW / 2).toPx()
-                            val bh = (barMax * prob * progress).coerceAtLeast(1.5.dp.toPx())
-                            drawRoundRect(
-                                WColors.Drop.copy(alpha = 0.35f + 0.5f * prob),
-                                topLeft = Offset(cx - barW / 2, barBottom - bh), size = androidx.compose.ui.geometry.Size(barW, bh),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
-                            )
-                        }
-                    }
-                    val path = Path()
-                    val pts = hours.mapIndexed { i, h ->
-                        val cx = ((cellW + gap) * i + cellW / 2).toPx()
-                        Offset(cx, pointY(h.temperature).toPx())
-                    }
-                    pts.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-                    if (progress >= 0.999f) {
-                        drawPath(path, WColors.Curve, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
-                    } else {
-                        val measure = PathMeasure()
-                        measure.setPath(path, false)
-                        val partial = Path()
-                        measure.getSegment(0f, measure.length * progress, partial, true)
-                        drawPath(partial, WColors.Curve, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
-                    }
-                    val reach = (pts.lastOrNull()?.x ?: 0f) * progress + 1f
-                    pts.forEach { p ->
-                        if (p.x <= reach) {
-                            drawCircle(WColors.CurvePoint.copy(alpha = 0.3f), 6.dp.toPx(), p)
-                            drawCircle(WColors.CurvePoint, 3.5.dp.toPx(), p)
-                        }
-                    }
-                }
-            }
-        }
+private fun StripItem(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, text: String, modifier: Modifier, onClick: (() -> Unit)?) {
+    Row(
+        modifier.clip(RoundedCornerShape(8.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 3.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(4.dp))
+        AutoText(text, WType.Strip.copy(fontSize = 13.sp), minSize = 7.5.sp)
     }
 }
 
 // ------------------------------------------------------------------------------------------------
-// Radar (volle Breite, animierte Vorschau)
+// Live-Wetterradar: dunkle Karte mit Ortsnamen, Live-Kennzeichen, Radar-Typ, Maßstab, Zeitleiste
 // ------------------------------------------------------------------------------------------------
 
 @Composable
-private fun RadarCard(state: DashboardState, weather: WeatherData, onClick: () -> Unit) {
+private fun RadarCard(state: DashboardState, tz: String, onOpen: () -> Unit, onChooseSource: () -> Unit) {
     val place = state.place ?: return
-    val snowy = weather.current?.condition?.isSnowy == true || (weather.hourly.firstOrNull { it.time >= System.currentTimeMillis() - 3_600_000 }?.snowfall ?: 0.0) > 0
-    GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding).height(232.dp), onClick = onClick) {
-        CardHeader(AppIcons.Broadcast, "Wetterradar (Live)", action = "Vollbild", onAction = onClick)
+    val ps = rememberRadarPreviewState()
+    val region = place.district?.removePrefix("Landkreis ")?.removePrefix("Kreis ")?.takeIf { it.isNotBlank() } ?: place.name
+    val zoom = 8.0
+    GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding)) {
+        CardHeader(AppIcons.Broadcast, "Live-Wetterradar ($region)", action = "Vollbild", onAction = onOpen)
         Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF26413A))) {
-            var frameLabel by remember { mutableStateOf<String?>(null) }
-            RadarPreview(place.lat, place.lon, Modifier.fillMaxSize(), onFrame = { frameLabel = it })
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B2530))
+                .border(1.dp, Color(0x553B4F68), RoundedCornerShape(12.dp)),
+        ) {
+            RadarPreview(place.lat, place.lon, ps, Modifier.fillMaxSize(), zoom = zoom)
             // Die Karte selbst nimmt keine Gesten an – Tippen öffnet das Vollbild-Radar.
-            Box(Modifier.matchParentSize().clickable(onClick = onClick))
-            Row(
-                Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xCC0E1A2B))
-                    .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(26.dp).clip(CircleShape).background(WColors.Accent), contentAlignment = Alignment.Center) {
-                    Icon(AppIcons.Play, "Radar öffnen", tint = Color.White, modifier = Modifier.size(13.dp))
-                }
-                Spacer(Modifier.width(7.dp))
-                Text(frameLabel ?: "Radar wird geladen …", style = WType.Caption.copy(color = Color.White, fontSize = 11.5.sp))
-            }
-            Row(
-                Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xCC0E1A2B))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val liveAlpha = if (LocalAnimationsEnabled.current) {
-                    rememberInfiniteTransition(label = "live").animateFloat(
-                        0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "liveDot",
-                    ).value
+            Box(Modifier.matchParentSize().clickable(onClick = onOpen))
+            val chip = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xD90E1A2B)).border(1.dp, Color(0x553B4F68), RoundedCornerShape(8.dp))
+
+            // Live-Kennzeichen bzw. Zeit des gezeigten Bildes
+            val frameTime = ps.frameTimes.getOrNull(ps.index)
+            Row(Modifier.align(Alignment.TopStart).padding(8.dp).then(chip).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val liveAlpha = if (LocalAnimationsEnabled.current && ps.isLatest) {
+                    rememberInfiniteTransition(label = "live").animateFloat(0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "liveDot").value
                 } else 1f
-                Box(Modifier.size(7.dp).graphicsLayer { alpha = liveAlpha }.clip(CircleShape).background(WColors.LiveRed))
-                Spacer(Modifier.width(5.dp))
-                Text("Live", style = WType.Caption.copy(color = Color.White, fontSize = 11.5.sp))
+                Box(Modifier.size(8.dp).graphicsLayer { alpha = liveAlpha }.clip(CircleShape).background(if (ps.isLatest) WColors.LiveRed else WColors.TextSecondary))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    when {
+                        frameTime == null -> "LIVE"
+                        ps.isLatest -> "LIVE (${Fmt.time(frameTime, tz)})"
+                        else -> "${Fmt.time(frameTime, tz)} Uhr"
+                    },
+                    style = WType.RowBold.copy(fontSize = 12.sp, color = if (ps.isLatest) WColors.LiveRed else Color.White),
+                )
             }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AutoText((if (snowy) "Schneefallradar" else "Niederschlagsradar") + " • letzte Stunde • Details", WType.Link, Modifier.weight(1f, fill = false), minSize = 8.sp)
-            Icon(AppIcons.ArrowRight, null, tint = WColors.TextLink, modifier = Modifier.size(13.dp))
+            // Radar-Typ (Quelle) wählbar
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(8.dp).then(chip).clickable(onClick = onChooseSource).padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Radar-Typ: ", style = WType.Caption.copy(color = WColors.TextSecondary, fontSize = 11.sp))
+                Text(if (ps.supportsSnow) "Schnee/Regen" else "Niederschlag", style = WType.Caption.copy(color = Color.White, fontSize = 11.sp))
+                Icon(AppIcons.TriangleDown, "Radar-Typ wählen", tint = WColors.TextSecondary, modifier = Modifier.size(16.dp))
+            }
+            // Maßstab
+            val (km, barDp) = radarScale(place.lat, zoom, maxWidth.value * 0.22f)
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 50.dp)) {
+                Text("$km km", style = WType.Caption.copy(color = Color.White, fontSize = 10.sp))
+                Canvas(Modifier.width(barDp.dp).height(6.dp)) {
+                    val sw = 1.5.dp.toPx()
+                    val col = Color(0xE6FFFFFF)
+                    drawLine(col, Offset(0f, size.height), Offset(size.width, size.height), sw)
+                    drawLine(col, Offset(sw / 2, 0f), Offset(sw / 2, size.height), sw)
+                    drawLine(col, Offset(size.width - sw / 2, 0f), Offset(size.width - sw / 2, size.height), sw)
+                }
+            }
+            if (ps.frameTimes.isEmpty()) {
+                Text(
+                    if (ps.failed) "Radar derzeit nicht verfügbar" else "Radar wird geladen …",
+                    style = WType.Body.copy(color = Color.White),
+                    modifier = Modifier.align(Alignment.Center).then(chip).padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+            // Zeitleiste mit Wiedergabe und Farblegende
+            Row(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp).then(chip).padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(WColors.Accent.copy(alpha = 0.9f)).clickable { ps.playing = !ps.playing },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(if (ps.playing) AppIcons.Pause else AppIcons.Play, if (ps.playing) "Pause" else "Wiedergabe", tint = Color.White, modifier = Modifier.size(14.dp))
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(ps.frameTimes.firstOrNull()?.let { Fmt.time(it, tz) } ?: "–", style = WType.Caption.copy(color = WColors.TextSecondary, fontSize = 11.sp))
+                Spacer(Modifier.width(6.dp))
+                val n = ps.frameTimes.size
+                Canvas(
+                    Modifier.weight(1f).height(18.dp).pointerInput(n) {
+                        detectTapGestures { o ->
+                            if (n > 1) {
+                                ps.playing = false
+                                ps.index = ((o.x / size.width) * (n - 1)).roundToInt().coerceIn(0, n - 1)
+                            }
+                        }
+                    },
+                ) {
+                    val th = 4.dp.toPx()
+                    val y = size.height / 2
+                    drawRoundRect(WColors.Track, Offset(0f, y - th / 2), Size(size.width, th), androidx.compose.ui.geometry.CornerRadius(th / 2))
+                    val frac = if (n > 1) ps.index / (n - 1).toFloat() else 1f
+                    val x = size.width * frac
+                    drawRoundRect(
+                        Brush.horizontalGradient(listOf(WColors.Accent.copy(alpha = 0.6f), WColors.AccentLight)),
+                        Offset(0f, y - th / 2), Size(x.coerceAtLeast(th), th), androidx.compose.ui.geometry.CornerRadius(th / 2),
+                    )
+                    drawCircle(Color.White, 6.dp.toPx(), Offset(x.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), y))
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(frameTime?.let { Fmt.time(it, tz) } ?: "–", style = WType.Caption.copy(color = Color.White, fontSize = 11.sp))
+                Spacer(Modifier.width(8.dp))
+                val legend = if (ps.supportsSnow) listOf(Color(0xFFE9F6FF), Color(0xFF7FC2F5), Color(0xFF3F8BE8), Color(0xFFF2D338), Color(0xFFE53636), Color(0xFFC23BCB))
+                else listOf(Color(0xFFB4F0F0), Color(0xFF1E8CDC), Color(0xFF1E46B4), Color(0xFFF0E61E), Color(0xFFE11E1E), Color(0xFFB41EB4))
+                Canvas(Modifier.width(52.dp).height(7.dp)) {
+                    drawRoundRect(Brush.horizontalGradient(legend), Offset.Zero, size, androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+                }
+            }
+            Text(
+                "© OpenFreeMap © OSM • ${ps.providerName ?: "Radar"}",
+                style = WType.Caption.copy(fontSize = 8.sp, color = Color(0xB3FFFFFF)),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 46.dp),
+            )
         }
     }
 }
@@ -746,7 +874,179 @@ private fun SunCard(weather: WeatherData, units: Units, now: Long, onClick: () -
 }
 
 // ------------------------------------------------------------------------------------------------
-// Pollen
+// Stündliche Vorhersage: Temperaturkurve mit Farbverlauf, Niederschlag (15-Min-Balken), Wind
+// ------------------------------------------------------------------------------------------------
+
+@Composable
+private fun HourlyCard(weather: WeatherData, ground: GroundData?, units: Units, now: Long, onDetails: () -> Unit) {
+    val start = weather.hourly.indexOfLast { it.time <= now }.coerceAtLeast(0)
+    val hours = weather.hourly.drop(start).take(24).mapIndexed { i, h ->
+        if (i == 0 && weather.current != null) h.copy(
+            temperature = weather.current.temperature ?: h.temperature,
+            condition = weather.current.condition.takeIf { it != WeatherCondition.UNKNOWN } ?: h.condition,
+        ) else h
+    }
+    val minutely = ground?.minutely.orEmpty()
+    val dry = remember(weather.fetchedAt, ground?.fetchedAt, now / 600_000L) { Ground.bestDryWindow(minutely, weather.hourly, now) }
+    GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding)) {
+        CardHeader(AppIcons.Clock, "Stündliche Vorhersage", action = "24 Std.", onAction = onDetails)
+        Spacer(Modifier.height(8.dp))
+        if (hours.isEmpty()) {
+            Text("Keine stündlichen Daten verfügbar.", style = WType.Meta)
+        } else {
+            HourlyStrip(hours, minutely, units, weather.timezone)
+            if (dry != null) {
+                Spacer(Modifier.height(8.dp))
+                Pill {
+                    Icon(AppIcons.Sun, null, tint = WColors.Sun, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    AutoText(
+                        "Beste Trockenzeit: ${Fmt.time(dry.start, weather.timezone)}–${Fmt.time(dry.end, weather.timezone)}",
+                        WType.Pill, minSize = 9.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun tempColor(t: Double?): Color = if (t == null) WColors.Curve else scaleColor(WColors.TempScale, ((t + 10.0) / 40.0).toFloat())
+
+@Composable
+private fun HourlyStrip(hours: List<HourlyPoint>, minutely: List<MinutePoint>, units: Units, tz: String) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 6.dp
+        val visible = (maxWidth / 64.dp).toInt().coerceIn(5, 7)
+        val cellW = (maxWidth - gap * (visible - 1)) / visible
+        val cellH = 150.dp
+        val total = cellW * hours.size + gap * (hours.size - 1)
+        val temps = hours.mapNotNull { it.temperature }
+        val tMin = temps.minOrNull() ?: 0.0
+        val tMax = temps.maxOrNull() ?: 0.0
+        // Kurvenbereich 52 dp (wärmster Wert) bis 66 dp (kältester Wert) ab Zellenoberkante
+        fun pointY(t: Double?): Dp {
+            if (t == null || tMax - tMin < 0.01) return 59.dp
+            val f = ((t - tMin) / (tMax - tMin)).toFloat()
+            return 66.dp - (14.dp * f)
+        }
+        val animate = LocalAnimationsEnabled.current
+        val draw = remember { Animatable(if (animate) 0f else 1f) }
+        LaunchedEffect(hours.firstOrNull()?.time, animate) {
+            if (animate) {
+                draw.snapTo(0f)
+                draw.animateTo(1f, tween(1100, delayMillis = 200, easing = FastOutSlowInEasing))
+            } else draw.snapTo(1f)
+        }
+        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            Box(Modifier.width(total).height(cellH)) {
+                hours.forEachIndexed { i, h ->
+                    val x = (cellW + gap) * i
+                    val isNow = i == 0
+                    Box(
+                        Modifier.offset(x = x).width(cellW).height(cellH).clip(WDims.CellShape)
+                            .background(if (isNow) WColors.CellNowFill else WColors.CellFill.copy(alpha = 0.45f))
+                            .border(if (isNow) 1.5.dp else 1.dp, if (isNow) WColors.AccentLight.copy(alpha = 0.8f) else WColors.CellBorder.copy(alpha = 0.6f), WDims.CellShape),
+                    ) {
+                        AutoText(
+                            if (isNow) "Jetzt" else Fmt.time(h.time, tz),
+                            WType.CellTimeLarge.copy(
+                                color = if (isNow) WColors.TextPrimary else WColors.TextSecondary,
+                                fontWeight = if (isNow) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            Modifier.fillMaxWidth().offset(y = 8.dp), minSize = 9.sp, textAlign = TextAlign.Center,
+                        )
+                        AutoText(
+                            units.tempSigned(h.temperature), WType.CellTempLarge,
+                            Modifier.fillMaxWidth().offset(y = pointY(h.temperature) - 30.dp), minSize = 10.sp, textAlign = TextAlign.Center,
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().offset(y = 78.dp),
+                            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            WeatherGlyph(h.condition, h.isDay, 17.dp)
+                            Spacer(Modifier.width(3.dp))
+                            AutoText(
+                                h.precipitationProbability?.let { "${it.roundToInt()}%" } ?: units.precipitation(h.precipitation).replace(" mm", ""),
+                                WType.CellSmallLarge, minSize = 8.sp,
+                            )
+                        }
+                        // Windpfeil (zeigt, wohin der Wind weht) + Geschwindigkeit
+                        Row(
+                            Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            h.windDirection?.let { d ->
+                                Icon(AppIcons.ArrowUp, Geo.compass(d), tint = WColors.TextSecondary, modifier = Modifier.size(13.dp).rotate((d + 180.0).toFloat()))
+                                Spacer(Modifier.width(2.dp))
+                            }
+                            AutoText(units.windSpeed(h.windSpeed).substringBefore(' '), WType.Caption.copy(color = WColors.TextSecondary, fontSize = 11.sp), minSize = 8.sp)
+                        }
+                    }
+                }
+                // Niederschlagsbalken (15-Minuten-Werte, sonst Wahrscheinlichkeit) + Temperaturkurve
+                Canvas(Modifier.width(total).height(cellH)) {
+                    val progress = draw.value
+                    val barBottom = 120.dp.toPx()
+                    val barMax = 14.dp.toPx()
+                    hours.forEachIndexed { i, h ->
+                        val cellX = ((cellW + gap) * i).toPx()
+                        val cw = cellW.toPx()
+                        val quarter = minutely.filter { it.time >= h.time && it.time < h.time + 3_600_000L }
+                        if (quarter.size >= 3) {
+                            val bw = cw * 0.13f
+                            val span = cw * 0.66f
+                            quarter.take(4).forEachIndexed { q, m ->
+                                val v = ((m.precipitation ?: 0.0) / 0.6).toFloat().coerceIn(0f, 1f)
+                                val bx = cellX + cw * 0.17f + span * q / 3f - bw / 2 + bw / 2
+                                val bh = if (v > 0.01f) (barMax * v * progress).coerceAtLeast(2.dp.toPx()) else 1.5.dp.toPx()
+                                drawRoundRect(
+                                    if (v > 0.01f) WColors.Drop.copy(alpha = 0.45f + 0.5f * v) else WColors.Track,
+                                    topLeft = Offset(bx, barBottom - bh), size = Size(bw, bh),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()),
+                                )
+                            }
+                        } else {
+                            val prob = ((h.precipitationProbability ?: if ((h.precipitation ?: 0.0) > 0.05) 100.0 else 0.0) / 100.0).toFloat()
+                            val bw = cw * 0.4f
+                            val bh = if (prob > 0.02f) (barMax * prob * progress).coerceAtLeast(2.dp.toPx()) else 1.5.dp.toPx()
+                            drawRoundRect(
+                                if (prob > 0.02f) WColors.Drop.copy(alpha = 0.35f + 0.5f * prob) else WColors.Track,
+                                topLeft = Offset(cellX + cw / 2 - bw / 2, barBottom - bh), size = Size(bw, bh),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+                            )
+                        }
+                    }
+                    val pts = hours.mapIndexed { i, h -> Offset(((cellW + gap) * i + cellW / 2).toPx(), pointY(h.temperature).toPx()) }
+                    if (pts.size >= 2) {
+                        val path = Path()
+                        pts.forEachIndexed { i, p ->
+                            if (i == 0) path.moveTo(p.x, p.y) else {
+                                val prev = pts[i - 1]
+                                val mx = (prev.x + p.x) / 2
+                                path.cubicTo(mx, prev.y, mx, p.y, p.x, p.y)
+                            }
+                        }
+                        val brush = Brush.horizontalGradient(hours.map { tempColor(it.temperature) }, startX = pts.first().x, endX = pts.last().x)
+                        val toDraw = if (progress >= 0.999f) path else Path().also { partial ->
+                            val measure = PathMeasure()
+                            measure.setPath(path, false)
+                            measure.getSegment(0f, measure.length * progress, partial, true)
+                        }
+                        drawPath(toDraw, brush, style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round), alpha = 0.22f)
+                        drawPath(toDraw, brush, style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round))
+                    }
+                    pts.firstOrNull()?.let { p ->
+                        drawCircle(WColors.CurvePoint.copy(alpha = 0.3f), 8.dp.toPx(), p)
+                        drawCircle(WColors.CurvePoint, 5.dp.toPx(), p)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Boden & Pollen
 // ------------------------------------------------------------------------------------------------
 
 fun pollenAdvice(level: PollenLevel?): String = when (level) {
@@ -761,60 +1061,108 @@ fun pollenColor(level: PollenLevel?): Color =
     if (level == null) WColors.TextTertiary else scaleColor(WColors.PollenScale, (level.appIndex / 10.0).toFloat())
 
 @Composable
-private fun PollenCard(state: DashboardState, onClick: () -> Unit) {
+private fun GroundPollenCard(state: DashboardState, units: Units, now: Long, onPollen: () -> Unit) {
     val pollen: PollenData? = state.pollen.data
-    GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding), onClick = onClick) {
-        CardHeader(AppIcons.Tulip, "Pollenvorhersage")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FlowerArt(Modifier.width(38.dp).height(48.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                val day = pollen?.today
-                if (pollen == null || day == null) {
-                    AutoText(
-                        when {
-                            state.pollen.loading -> "Lade Pollendaten …"
-                            else -> state.pollen.error ?: "Keine Pollendaten verfügbar"
-                        },
-                        WType.Meta, minSize = 9.sp,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    ScaleBar(WColors.PollenScale, null)
-                } else {
-                    val max = day.maxLevel
-                    val index = max?.appIndex ?: 0.0
-                    AutoText(
-                        "${(max?.shortLabel ?: "Keine").uppercase()} (${String.format(java.util.Locale.ROOT, "%.1f", index)} / 10)",
-                        WType.PollenLevel.copy(color = pollenColor(max)), minSize = 11.sp,
-                    )
-                    ScaleBar(WColors.PollenScale, (index / 10.0).toFloat())
-                    val shown = listOf(PollenType.ERLE, PollenType.HASEL, PollenType.BIRKE, PollenType.GRAESER)
-                        .let { base ->
-                            // Arten mit Belastung nach vorn holen, damit Relevantes sichtbar ist.
-                            val loaded = day.entries.filter { (it.level?.dwdValue ?: 0.0) > 0 }.map { it.type }
-                            (loaded + base).distinct().take(4)
-                        }
-                    val text = shown.joinToString(" • ") { t ->
-                        val e = day.entries.firstOrNull { it.type == t }
-                        "${t.label}: ${if (e?.available == true) e.level?.shortLabel ?: "–" else "k. A."}"
-                    }
-                    AutoText(text, WType.Body.copy(fontSize = 11.5.sp), minSize = 8.5.sp)
-                    AutoText(pollenAdvice(max), WType.Meta, minSize = 8.5.sp)
-                }
-            }
+    val src = when {
+        pollen == null -> null
+        pollen.scale == PollenScale.DWD_INDEX -> "DWD"
+        else -> "CAMS"
+    }
+    GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding)) {
+        CardHeader(AppIcons.Sprout, "Boden & Pollen" + (src?.let { " ($it)" } ?: ""))
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SoilBox(state, units, now, Modifier.weight(1f).fillMaxHeight())
+            PollenBox(state, pollen, Modifier.weight(1f).fillMaxHeight(), onPollen)
         }
     }
 }
 
+@Composable
+private fun InfoBox(bg: Color, border: Color, modifier: Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier.clip(shape).background(bg).border(1.dp, border, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+    ) { content() }
+}
+
+@Composable
+private fun SoilBox(state: DashboardState, units: Units, now: Long, modifier: Modifier) {
+    val soil = state.ground.data?.soilAt(now)
+    InfoBox(Color(0x33325A82), Color(0x664C7398), modifier) {
+        val t0 = soil?.temp0
+        if (soil == null || t0 == null) {
+            Text("Boden", style = WType.Meta)
+            Text(if (state.ground.loading) "Lade Bodendaten …" else "Keine Bodendaten verfügbar", style = WType.Body)
+            return@InfoBox
+        }
+        val frozen = t0 < 0.0
+        Text(if (frozen) "Bodenfrost:" else "Bodentemperatur:", style = WType.Meta.copy(fontSize = 12.sp))
+        AutoText(
+            "${units.tempSignedUnit(t0)} (0 cm)",
+            WType.RowBold.copy(fontSize = 18.sp, lineHeight = 23.sp, color = if (frozen) WColors.LowBlue else WColors.TextPrimary),
+            minSize = 12.sp,
+        )
+        val depth = Ground.frostDepthCm(soil)
+        val lines = buildList {
+            if (frozen && depth != null) add(if (depth >= 54.0) "Frosttiefe: über 50 cm" else "Frosttiefe: ca. ${depth.roundToInt().coerceAtLeast(1)} cm")
+            else add("Kein Bodenfrost")
+            soil.moisture0to1?.let { m ->
+                add("Bodenfeuchte: ${(m * 100).roundToInt()} Vol.-%" + (Ground.moistureLabel(m)?.let { " ($it)" } ?: ""))
+            }
+        }
+        lines.forEach { AutoText("• $it", WType.Body.copy(fontSize = 12.5.sp, lineHeight = 17.sp), minSize = 8.sp) }
+        Spacer(Modifier.height(2.dp))
+        Text("Modellwerte (Open-Meteo)", style = WType.Caption.copy(fontSize = 9.5.sp))
+    }
+}
+
+@Composable
+private fun PollenBox(state: DashboardState, pollen: PollenData?, modifier: Modifier, onClick: () -> Unit) {
+    InfoBox(Color(0x332E6B47), Color(0x6645A06A), modifier, onClick) {
+        Text("Pollenbelastung:", style = WType.Meta.copy(fontSize = 12.sp))
+        val day = pollen?.today
+        if (pollen == null || day == null) {
+            Text(
+                when {
+                    state.pollen.loading -> "Lade Pollendaten …"
+                    else -> state.pollen.error ?: "Keine Pollendaten verfügbar"
+                },
+                style = WType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            )
+            return@InfoBox
+        }
+        val max = day.maxLevel
+        val index = max?.appIndex ?: 0.0
+        AutoText(
+            "${(max?.shortLabel ?: "Keine").uppercase(Locale.GERMANY)} (${String.format(Locale.GERMANY, "%.1f", index)} / 10)",
+            WType.PollenLevel.copy(color = pollenColor(max), fontSize = 17.sp, lineHeight = 23.sp), minSize = 11.sp,
+        )
+        val strongest = day.entries.filter { (it.level?.dwdValue ?: 0.0) > 0 }.maxByOrNull { it.level?.dwdValue ?: 0.0 }
+        AutoText(
+            "• " + if (strongest != null) "Stärkste: ${strongest.type.label} (${strongest.level?.shortLabel?.lowercase(Locale.GERMANY)})" else "Derzeit kein Pollenflug",
+            WType.Body.copy(fontSize = 12.5.sp, lineHeight = 17.sp), minSize = 8.sp,
+        )
+        pollen.days.getOrNull(1)?.let { tomorrow ->
+            AutoText("• Morgen: ${tomorrow.maxLevel?.shortLabel ?: "k. A."}", WType.Body.copy(fontSize = 12.5.sp, lineHeight = 17.sp), minSize = 8.sp)
+        }
+        Spacer(Modifier.height(4.dp))
+        ScaleBar(WColors.PollenScale, (index / 10.0).toFloat(), height = 5.dp)
+    }
+}
+
 // ------------------------------------------------------------------------------------------------
-// 7-Tage-Vorhersage
+// 7-Tage-Trend
 // ------------------------------------------------------------------------------------------------
 
 @Composable
-private fun DailyCard(weather: WeatherData, units: Units, onDetails: () -> Unit, onDay: (String) -> Unit) {
+private fun DailyCard(weather: WeatherData, place: Place, units: Units, onDetails: () -> Unit, onDay: (String) -> Unit) {
     val days = weather.daily.take(7)
+    val terrain = Ground.terrain(place.elevation ?: weather.elevation)
     GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding), onClick = onDetails) {
-        CardHeader(AppIcons.Calendar, "${days.size}-Tage-Vorhersage", action = "Details", onAction = onDetails)
+        CardHeader(AppIcons.Calendar, "${days.size}-Tage-Trend" + (terrain?.let { " ($it)" } ?: ""), action = "Details", onAction = onDetails)
         Spacer(Modifier.height(4.dp))
         val gMin = days.mapNotNull { it.tempMin }.minOrNull() ?: 0.0
         val gMax = days.mapNotNull { it.tempMax }.maxOrNull() ?: 1.0
@@ -827,30 +1175,26 @@ private fun DailyCard(weather: WeatherData, units: Units, onDetails: () -> Unit,
             if (i > 0) ThinDivider()
             val isToday = i == 0 && Fmt.weekdayShort(d.date, weather.timezone) == "Heute"
             Row(
-                Modifier.fillMaxWidth().height(24.5.dp).clip(RoundedCornerShape(6.dp)).clickable { onDay(d.date) },
+                Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(6.dp)).clickable { onDay(d.date) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AutoText(
-                    Fmt.weekdayShort(d.date, weather.timezone),
-                    if (isToday) WType.RowBold else WType.Row,
-                    Modifier.width(44.dp), minSize = 10.sp,
-                )
-                WeatherGlyph(d.condition, true, 16.dp)
+                AutoText(Fmt.weekdayShort(d.date, weather.timezone), (if (isToday) WType.RowBold else WType.Row).copy(fontSize = 14.sp), Modifier.width(50.dp), minSize = 10.sp)
+                WeatherGlyph(d.condition, true, 18.dp)
                 Spacer(Modifier.width(8.dp))
-                AutoText(d.condition.shortLabel, WType.Row, Modifier.weight(1f), minSize = 9.5.sp)
-                AutoText(units.tempSigned(d.tempMin), WType.RowBold.copy(color = WColors.LowTempText), Modifier.width(34.dp), minSize = 9.sp, textAlign = TextAlign.End)
-                Spacer(Modifier.width(7.dp))
+                AutoText(d.condition.shortLabel, WType.Row.copy(fontSize = 14.sp), Modifier.weight(1f), minSize = 9.5.sp)
+                AutoText(units.tempSigned(d.tempMin), WType.RowBold.copy(color = WColors.LowTempText, fontSize = 14.sp), Modifier.width(36.dp), minSize = 9.sp, textAlign = TextAlign.End)
+                Spacer(Modifier.width(8.dp))
                 TempRangeBar(
-                    d.tempMin, d.tempMax, gMin, gMax, Modifier.width(82.dp),
+                    d.tempMin, d.tempMax, gMin, gMax, Modifier.width(92.dp),
                     current = if (isToday) weather.current?.temperature else null,
                     progress = ((grow.value * 1.4f) - i * 0.06f).coerceIn(0f, 1f),
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(8.dp))
                 val hi = d.tempMax
                 AutoText(
                     units.tempSigned(hi),
-                    WType.RowBold.copy(color = if ((hi ?: 1.0) <= 0.0) WColors.TextSecondary else WColors.TextPrimary),
-                    Modifier.width(34.dp), minSize = 9.sp, textAlign = TextAlign.End,
+                    WType.RowBold.copy(fontSize = 14.sp, color = if ((hi ?: 1.0) <= 0.0) WColors.TextSecondary else Color(0xFFF7C66B)),
+                    Modifier.width(36.dp), minSize = 9.sp, textAlign = TextAlign.End,
                 )
             }
         }
@@ -858,43 +1202,32 @@ private fun DailyCard(weather: WeatherData, units: Units, onDetails: () -> Unit,
 }
 
 // ------------------------------------------------------------------------------------------------
-// Wind / Feuchte / UV / Luftqualität
+// UV, Luftqualität, Luftdruck, Sichtweite
 // ------------------------------------------------------------------------------------------------
 
 @Composable
-private fun DetailStrip(weather: WeatherData, state: DashboardState, units: Units, now: Long, onWind: () -> Unit, onUv: () -> Unit, onAir: () -> Unit) {
+private fun DetailStrip(weather: WeatherData, state: DashboardState, units: Units, now: Long, onMore: () -> Unit, onUv: () -> Unit, onAir: () -> Unit) {
     val cur = weather.current
     val hour = currentHour(weather, now)
     val aqi = state.air.data?.current?.europeanAqi
     val level = EaqiLevel.of(aqi)
     GlassCard(Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding), padding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            StripItem(AppIcons.Wind, WColors.AccentLight, "${units.windSpeed(cur?.windSpeed ?: hour?.windSpeed)} ${Geo.compass(cur?.windDirection ?: hour?.windDirection)}", Modifier.weight(1.25f), onWind)
-            VerticalDivider()
-            StripItem(AppIcons.Drop, WColors.Drop, Fmt.percent(cur?.humidity ?: hour?.humidity), Modifier.weight(0.85f), onWind)
-            VerticalDivider()
             val uv = cur?.uvIndex ?: hour?.uvIndex
-            StripItem(AppIcons.Sun, WColors.Sun, if (uv != null) "UV-Index: ${uv.roundToInt()}" else "UV: k. A.", Modifier.weight(1.1f), onUv)
+            StripItem(AppIcons.Sun, WColors.Sun, if (uv != null) "UV ${uv.roundToInt()}" else "UV: k. A.", Modifier.weight(0.8f), onUv)
             VerticalDivider()
             StripItem(
                 AppIcons.Leaf, level?.let { Color(it.colorArgb) } ?: WColors.Leaf,
                 if (aqi != null) "${aqi.roundToInt()} (${level?.label ?: ""})" else "LQI: –",
-                Modifier.weight(1.1f), onAir,
+                Modifier.weight(1.15f), onAir,
             )
+            VerticalDivider()
+            val p = cur?.pressure ?: hour?.pressure
+            StripItem(AppIcons.Forecast, WColors.AccentLight, if (p != null) "${p.roundToInt()} hPa" else "– hPa", Modifier.weight(1f), onMore)
+            VerticalDivider()
+            val vis = cur?.visibility
+            StripItem(AppIcons.Air, WColors.TextSecondary, if (vis != null) "Sicht ${(vis / 1000).roundToInt()} km" else "Sicht –", Modifier.weight(1f), onMore)
         }
-    }
-}
-
-@Composable
-private fun StripItem(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, text: String, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
-        Spacer(Modifier.width(5.dp))
-        AutoText(text, WType.Strip, minSize = 8.sp)
     }
 }
 
@@ -905,7 +1238,9 @@ private fun SourceFooter(weather: WeatherData, state: DashboardState) {
             add(weather.attribution)
             state.pollen.data?.let { add(it.attribution) }
             state.air.data?.let { add(it.attribution) }
+            state.ground.data?.let { add(it.attribution) }
             if (state.alerts.data?.supported == true) add("Warnungen: Deutscher Wetterdienst")
+            add("Karte: © OpenFreeMap © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende")
         }
         lines.forEach { Text(it, style = WType.Caption) }
     }

@@ -87,6 +87,7 @@ class LocationService(private val context: Context) {
             lon = lon,
             postcode = address?.postalCode,
             isCurrentLocation = true,
+            district = address?.subAdminArea?.takeIf { it != name },
         )
     }
 

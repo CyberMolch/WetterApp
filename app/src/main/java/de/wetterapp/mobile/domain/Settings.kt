@@ -57,15 +57,16 @@ enum class DashboardTile(val label: String) {
     RADAR("Wetterradar"),
     SNOW("Schneehöhe & Wintersport"),
     SUN("Sonne & UV"),
-    POLLEN("Pollenvorhersage"),
-    DAILY("7-Tage-Vorhersage"),
-    DETAILS("Wind, Feuchte, UV & Luftqualität");
+    POLLEN("Boden & Pollen"),
+    DAILY("7-Tage-Trend"),
+    DETAILS("UV & Luftqualität");
 
     /** Kacheln mit Modus (Automatisch/Immer/Aus) statt einfachem Ein/Aus. */
     val hasMode: Boolean get() = this == SNOW || this == SUN
 
     companion object {
-        val defaultOrder = listOf(HOURLY, RADAR, SNOW, SUN, POLLEN, DAILY, DETAILS)
+        /** Reihenfolge des Designs 1.0b: Radar, Stündlich, Boden & Pollen, 7-Tage-Trend, danach Saison-Kacheln. */
+        val defaultOrder = listOf(RADAR, HOURLY, POLLEN, DAILY, SNOW, SUN, DETAILS)
 
         /** Liest gespeicherte Namen; der frühere Kombi-Eintrag RADAR_SNOW wird auf RADAR + SNOW abgebildet. */
         fun parseList(names: List<String>): List<DashboardTile> = names.flatMap { n ->
@@ -113,6 +114,7 @@ object Seasonal {
 
 enum class MapStyle(val label: String, val url: String) {
     STANDARD("Standard", "https://tiles.openfreemap.org/styles/liberty"),
+    DARK("Dunkel", "https://tiles.openfreemap.org/styles/dark"),
     BRIGHT("Hell", "https://tiles.openfreemap.org/styles/bright"),
     POSITRON("Schlicht", "https://tiles.openfreemap.org/styles/positron"),
 }

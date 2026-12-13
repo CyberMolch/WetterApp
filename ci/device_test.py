@@ -92,24 +92,33 @@ sh("adb shell input swipe 540 1900 540 700 600"); time.sleep(3); shot("03_home_s
 sh("adb shell input swipe 540 1900 540 600 600"); time.sleep(3); shot("04_home_bottom")
 sh("adb shell input swipe 540 600 540 2000 300"); sh("adb shell input swipe 540 600 540 2000 300"); time.sleep(2)
 
-for i, tab in enumerate(["Radar", "Schnee", "Pollen", "Mehr"], start=5):
+# Radar-Kachel der Startseite (Live-Karte) nach etwas Ladezeit nochmals
+sh("adb shell input swipe 540 1700 540 1000 600"); time.sleep(12); shot("02b_home_radar")
+sh("adb shell input swipe 540 600 540 2000 300"); time.sleep(2)
+
+for i, tab in enumerate(["Radar", "Warnungen", "Pollen", "Mehr"], start=5):
     if tap_text(tab):
         time.sleep(14 if tab == "Radar" else 8)
         shot(f"{i:02d}_{tab.lower()}")
         dump(f"{i:02d}_{tab.lower()}")
-        if tab == "Schnee":
-            if tap_text("Skigebiet, Ort oder Berg"):
-                time.sleep(1); sh("adb shell input text Fichtelberg"); time.sleep(1)
-                sh("adb shell input keyevent 66"); time.sleep(10)
-                shot(f"{i:02d}_schnee_suche")
-        if tab in ("Schnee", "Pollen"):
+        if tab == "Pollen":
             sh("adb shell input swipe 540 1900 540 700 600"); time.sleep(2); shot(f"{i:02d}_{tab.lower()}_b")
 
 # Unterseiten aus "Mehr"
-for j, item in enumerate(["Unwetterwarnungen", "Luftqualität", "Sonne & Mond", "Einstellungen", "Orte verwalten"], start=10):
+for j, item in enumerate(["Schnee & Wintersport", "Luftqualität", "Sonne & Mond", "Einstellungen", "Orte verwalten"], start=10):
     tap_text("Mehr"); time.sleep(3)
     if tap_text(item):
         time.sleep(7); shot(f"{j:02d}_{re.sub('[^a-z]', '', item.lower())}")
+        if item.startswith("Schnee"):
+            # Skigebiet-Suche (Feld liegt unterhalb des sichtbaren Bereichs)
+            sh("adb shell input swipe 540 1900 540 600 600"); time.sleep(2)
+            sh("adb shell input swipe 540 1900 540 600 600"); time.sleep(2)
+            shot(f"{j:02d}_schnee_b")
+            if tap_text("Skigebiet, Ort oder Berg"):
+                time.sleep(1); sh("adb shell input text Fichtelberg"); time.sleep(1)
+                sh("adb shell input keyevent 66"); time.sleep(12)
+                shot(f"{j:02d}_schnee_suche")
+                sh("adb shell input keyevent 4"); time.sleep(1)
         sh("adb shell input keyevent 4"); time.sleep(2)
 
 # Vorhersage-Details
@@ -119,11 +128,31 @@ if tap_text("Details", exact=False):
     sh("adb shell input swipe 540 1900 540 700 600"); time.sleep(2); shot("21_forecast_b")
     sh("adb shell input keyevent 4"); time.sleep(2)
 
-# Ortssuche
+# Ortssuche: Annaburg (Flachland, wie im Designentwurf) auswählen und Startseite fotografieren
 tap_text("Wetter"); time.sleep(3)
 if tap_text("Ort suchen"):
-    time.sleep(2); sh("adb shell input text Hamburg"); time.sleep(6); shot("22_search")
-    sh("adb shell input keyevent 4"); sh("adb shell input keyevent 4"); time.sleep(2)
+    time.sleep(2); sh("adb shell input text Annaburg"); time.sleep(7); shot("22_search")
+    if tap_text("Annaburg", exact=False):
+        time.sleep(25)
+        shot("23_annaburg")
+        sh("adb shell input swipe 540 1900 540 900 600"); time.sleep(10); shot("24_annaburg_b")
+        sh("adb shell input swipe 540 1900 540 700 600"); time.sleep(3); shot("25_annaburg_c")
+        sh("adb shell input swipe 540 600 540 2000 300"); sh("adb shell input swipe 540 600 540 2000 300"); time.sleep(2)
+    else:
+        sh("adb shell input keyevent 4"); sh("adb shell input keyevent 4"); time.sleep(2)
+
+# Wetterszenen (nur Debug-Build: feste Szene per Intent) für die Sichtprüfung
+scenes = [
+    ("SNOW_LIGHT", "false", "75", "true"), ("RAIN", "false", "400", "false"), ("CLEAR", "true", "75", "false"),
+    ("THUNDERSTORM", "false", "75", "false"), ("FOG", "false", "75", "false"), ("PARTLY_CLOUDY", "false", "1200", "true"),
+    ("CLEAR", "false", "75", "false"), ("SNOW_HEAVY", "true", "900", "true"),
+]
+for k, (cond, night, elev, snow) in enumerate(scenes):
+    sh(f"adb shell am start -S -n {PKG}/de.wetterapp.mobile.MainActivity --es demo_condition {cond} --ez demo_night {night} --es demo_elevation {elev} --ez demo_snow {snow}")
+    time.sleep(9)
+    dismiss_system_dialogs(dump("tmp"))
+    shot(f"40_scene_{k}_{cond.lower()}{'_night' if night == 'true' else ''}")
+sh(f"adb shell am start -S -n {PKG}/de.wetterapp.mobile.MainActivity"); time.sleep(6)
 
 # Offline-Test: Netzwerk aus, App neu starten
 sh("adb shell svc wifi disable"); sh("adb shell svc data disable")

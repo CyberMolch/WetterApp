@@ -29,6 +29,7 @@ class ProviderRegistry(
     val airQuality: AirQualityProvider,
     val snow: SnowProvider,
     val geocoding: GeocodingProvider,
+    val ground: de.wetterapp.mobile.data.provider.openmeteo.OpenMeteoGroundProvider,
 ) {
     private val weatherAll = listOf(openMeteo, brightSky, metNorway)
 

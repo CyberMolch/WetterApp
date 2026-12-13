@@ -55,7 +55,7 @@ import kotlin.math.roundToInt
 private const val NO_DATA = "Keine Daten verfügbar"
 
 @Composable
-fun SnowScreen(vm: MainViewModel) {
+fun SnowScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
     val state by vm.dashboard.collectAsStateWithLifecycle()
     val units by vm.units.collectAsStateWithLifecycle()
     val place = state.place
@@ -101,7 +101,7 @@ fun SnowScreen(vm: MainViewModel) {
         vm.container.weather.snowAt(a).onSuccess { selectedSnow = it }.onFailure { selectedError = it.message }
     }
 
-    SubScreen(title = "Schnee & Wintersport", subtitle = place?.title, onBack = null) {
+    SubScreen(title = "Schnee & Wintersport", subtitle = place?.title, onBack = onBack) {
         if (place == null) {
             item { MessageCard("Bitte zuerst einen Ort wählen.") }
             return@SubScreen

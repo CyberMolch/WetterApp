@@ -382,6 +382,7 @@ private fun MapLibreView(
     modifier: Modifier = Modifier,
     interactive: Boolean = true,
     zoom: Double = 6.6,
+    fallbackStyleUrl: String? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -393,6 +394,14 @@ private fun MapLibreView(
     }
     var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
     var loadedUrl by remember { mutableStateOf<String?>(null) }
+    // Lädt ein Kartenstil nicht (z. B. Server ändert Stile), wird auf den Ersatzstil gewechselt.
+    var useFallback by remember { mutableStateOf(false) }
+    DisposableEffect(mapView, fallbackStyleUrl) {
+        val listener = MapView.OnDidFailLoadingMapListener { if (fallbackStyleUrl != null) useFallback = true }
+        mapView.addOnDidFailLoadingMapListener(listener)
+        onDispose { mapView.removeOnDidFailLoadingMapListener(listener) }
+    }
+    val effectiveUrl = if (useFallback && fallbackStyleUrl != null) fallbackStyleUrl else styleUrl
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -441,11 +450,11 @@ private fun MapLibreView(
         }
     }
 
-    LaunchedEffect(mapRef, styleUrl) {
+    LaunchedEffect(mapRef, effectiveUrl) {
         val m = mapRef ?: return@LaunchedEffect
-        if (loadedUrl == styleUrl) return@LaunchedEffect
-        loadedUrl = styleUrl
-        m.setStyle(Style.Builder().fromUri(styleUrl)) { s -> onStyle(s) }
+        if (loadedUrl == effectiveUrl) return@LaunchedEffect
+        loadedUrl = effectiveUrl
+        m.setStyle(Style.Builder().fromUri(effectiveUrl)) { s -> onStyle(s) }
     }
 
     // Automatische Zentrierung bei Ortswechsel
@@ -498,42 +507,58 @@ private fun installLocation(style: Style, lat: Double, lon: Double) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Vorschau auf der Startseite (statischer Kartenausschnitt mit aktuellem Radarbild)
+// Vorschau auf der Startseite (Live-Karte mit Zeitleiste)
 // ------------------------------------------------------------------------------------------------
 
+/** Steuerung/Zustand der Radar-Vorschau, damit die Startseiten-Kachel eigene Bedienelemente zeichnen kann. */
+class RadarPreviewState(playing: Boolean) {
+    var frameTimes by mutableStateOf<List<Long>>(emptyList())
+    var index by mutableIntStateOf(0)
+    var playing by mutableStateOf(playing)
+    var failed by mutableStateOf(false)
+    var providerName by mutableStateOf<String?>(null)
+    var supportsSnow by mutableStateOf(false)
+    val isLatest: Boolean get() = frameTimes.isNotEmpty() && index == frameTimes.lastIndex
+}
+
+@Composable
+fun rememberRadarPreviewState(): RadarPreviewState {
+    val animate = de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled.current
+    return remember { RadarPreviewState(playing = animate) }
+}
+
 /**
- * Radar-Vorschau der Startseite als nicht-interaktive Live-Karte (MapLibre, TextureView).
- * Zeigt die letzte Stunde in 20-Minuten-Schritten; bei aktivierten Animationen läuft sie als Schleife.
- * Ersetzt die frühere Snapshot-Lösung, die auf manchen Geräten nie fertig wurde.
+ * Radar-Vorschau der Startseite als nicht-interaktive Live-Karte (MapLibre, TextureView, dunkle Karte
+ * mit Ortsnamen). Zeigt die letzten zwei Stunden in 20-Minuten-Schritten; Wiedergabe über [state].
  */
 @Composable
-fun RadarPreview(lat: Double, lon: Double, modifier: Modifier = Modifier, onFrame: (String) -> Unit = {}) {
+fun RadarPreview(lat: Double, lon: Double, state: RadarPreviewState, modifier: Modifier = Modifier, zoom: Double = 8.0) {
     val context = LocalContext.current
     val app = context.applicationContext as WetterApp
-    val animate = de.wetterapp.mobile.ui.theme.LocalAnimationsEnabled.current
     val settings by app.container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
-    val styleUrl = settings?.mapStyle?.url ?: MapStyle.STANDARD.url
     var timeline by remember { mutableStateOf<RadarTimeline?>(null) }
-    var failed by remember { mutableStateOf(false) }
     var style by remember { mutableStateOf<Style?>(null) }
     var installedFor by remember { mutableStateOf<Pair<Style, Long>?>(null) }
-    var index by remember { mutableIntStateOf(0) }
+    val provider = settings?.radarProvider
 
-    LaunchedEffect(lat, lon) {
+    LaunchedEffect(lat, lon, provider) {
+        if (provider == null) return@LaunchedEffect
         while (true) {
-            val r = app.container.weather.radarTimeline(lat, lon)
-            val t = r.getOrNull()
+            val t = app.container.weather.radarTimeline(lat, lon).getOrNull()
             if (t != null) {
                 val past = t.frames.filter { !it.isForecast }
                 val latest = past.lastOrNull()
                 val chosen = if (latest == null) emptyList() else past.filter {
-                    latest.time - it.time <= 60 * 60_000L && (latest.time - it.time) % (20 * 60_000L) < 60_000L
+                    latest.time - it.time <= 120 * 60_000L && (latest.time - it.time) % (20 * 60_000L) < 60_000L
                 }
                 if (chosen.isNotEmpty()) {
                     timeline = t.copy(frames = chosen)
-                    failed = false
-                } else failed = timeline == null
-            } else failed = timeline == null
+                    state.frameTimes = chosen.map { it.time }
+                    state.providerName = t.providerName
+                    state.supportsSnow = t.supportsSnow
+                    state.failed = false
+                } else state.failed = timeline == null
+            } else state.failed = timeline == null
             delay(10 * 60_000L)
         }
     }
@@ -541,40 +566,45 @@ fun RadarPreview(lat: Double, lon: Double, modifier: Modifier = Modifier, onFram
         val s = style ?: return@LaunchedEffect
         val t = timeline ?: return@LaunchedEffect
         if (installedFor?.first === s && installedFor?.second == t.fetchedAt) return@LaunchedEffect
-        index = t.frames.lastIndex
-        installRadarLayers(s, t, index)
+        state.index = t.frames.lastIndex
+        installRadarLayers(s, t, state.index)
         installLocation(s, lat, lon)
         installedFor = s to t.fetchedAt
     }
-    LaunchedEffect(installedFor, animate) {
+    // Sichtbares Bild umschalten
+    LaunchedEffect(installedFor, state.index) {
+        val s = style ?: return@LaunchedEffect
         val t = timeline ?: return@LaunchedEffect
         if (installedFor == null) return@LaunchedEffect
-        while (true) {
-            val f = t.frames.getOrNull(index)
-            if (f != null) onFrame(Fmt.time(f.time, null) + " Uhr" + if (index == t.frames.lastIndex) " • neuestes Bild" else "")
-            style?.let { s ->
-                t.frames.indices.forEach { i ->
-                    s.getLayer("radar-layer-$i")?.setProperties(PropertyFactory.rasterOpacity(if (i == index) 0.85f else 0f))
-                }
-            }
-            if (!animate || t.frames.size < 2) break
-            delay(if (index == t.frames.lastIndex) 2000 else 800)
-            index = (index + 1) % t.frames.size
+        t.frames.indices.forEach { i ->
+            s.getLayer("radar-layer-$i")?.setProperties(PropertyFactory.rasterOpacity(if (i == state.index) 0.85f else 0f))
         }
     }
-    LaunchedEffect(failed) { if (failed) onFrame("Radar derzeit nicht verfügbar") }
+    // Wiedergabe
+    LaunchedEffect(installedFor, state.playing) {
+        val t = timeline ?: return@LaunchedEffect
+        if (installedFor == null || !state.playing || t.frames.size < 2) return@LaunchedEffect
+        while (state.playing) {
+            delay(if (state.index == t.frames.lastIndex) 1800 else 700)
+            state.index = (state.index + 1) % t.frames.size
+        }
+    }
 
     Box(modifier) {
         MapLibreView(
-            styleUrl = styleUrl, lat = lat, lon = lon,
+            styleUrl = MapStyle.DARK.url, fallbackStyleUrl = settings?.mapStyle?.url ?: MapStyle.STANDARD.url,
+            lat = lat, lon = lon,
             onMap = {}, onStyle = { style = it },
-            modifier = Modifier.fillMaxSize(), interactive = false, zoom = 6.2,
-        )
-        Text(
-            "© OpenFreeMap © OSM • ${timeline?.providerName ?: "Radar"}",
-            style = WType.Caption.copy(fontSize = 8.sp, color = Color(0xCCFFFFFF)),
-            modifier = Modifier.align(Alignment.TopEnd).background(Color(0x66000000)).padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxSize(), interactive = false, zoom = zoom,
         )
     }
 }
 
+/** Länge einer „runden“ Maßstabsstrecke (km) und ihre Breite in dp für die Kartenvorschau. */
+fun radarScale(lat: Double, zoom: Double, maxDp: Float): Pair<Int, Float> {
+    // MapLibre: 512 dp pro Kachel → Meter je dp
+    val metersPerDp = 40_075_016.686 * kotlin.math.cos(Math.toRadians(lat)) / (512.0 * Math.pow(2.0, zoom))
+    val candidates = listOf(1, 2, 5, 10, 20, 50, 100, 200)
+    val km = candidates.lastOrNull { it * 1000 / metersPerDp <= maxDp } ?: 1
+    return km to (km * 1000 / metersPerDp).toFloat()
+}

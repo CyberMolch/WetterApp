@@ -142,4 +142,33 @@ class DomainTest {
         val v = FeelsLike.compute(-1.5, 14.0, 88.0)!!
         assertTrue(v < -1.5 && v > -8.0)
     }
+
+    @Test
+    fun frostDepthIsInterpolated() {
+        val g = de.wetterapp.mobile.domain.Ground
+        val p = de.wetterapp.mobile.domain.SoilPoint(0, temp0 = -1.0, temp6 = 1.0, temp18 = 3.0, temp54 = 5.0)
+        assertEquals(3.0, g.frostDepthCm(p)!!, 0.01)
+        assertEquals(0.0, g.frostDepthCm(p.copy(temp0 = 2.0))!!, 0.0)
+        assertEquals(54.0, g.frostDepthCm(p.copy(temp6 = -1.0, temp18 = -1.0, temp54 = -0.5))!!, 0.0)
+        assertNull(g.frostDepthCm(p.copy(temp0 = null)))
+        assertEquals("Flachland", g.terrain(75.0))
+        assertEquals("Bergland", g.terrain(705.0))
+    }
+
+    @Test
+    fun bestDryWindowFromQuarterHours() {
+        val g = de.wetterapp.mobile.domain.Ground
+        val t0 = 1_700_000_000_000L
+        val q = 15 * 60_000L
+        // 0–1 h nass, 1–3,5 h trocken, danach nass
+        val m = (0 until 24).map { i ->
+            val wet = i < 4 || i >= 14
+            de.wetterapp.mobile.domain.MinutePoint(t0 + i * q, if (wet) 0.3 else 0.0)
+        }
+        val w = g.bestDryWindow(m, emptyList(), t0)!!
+        assertEquals(t0 + 4 * q, w.start)
+        assertEquals(t0 + 14 * q, w.end)
+        // Ganz trocken → kein Hinweis nötig
+        assertNull(g.bestDryWindow(m.map { it.copy(precipitation = 0.0) }, emptyList(), t0))
+    }
 }

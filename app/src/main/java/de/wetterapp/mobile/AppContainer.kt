@@ -46,6 +46,7 @@ class AppContainer(context: Context) {
         airQuality = OpenMeteoAirQualityProvider(http),
         snow = OpenMeteoSnowProvider(http),
         geocoding = OpenMeteoGeocoding(http),
+        ground = de.wetterapp.mobile.data.provider.openmeteo.OpenMeteoGroundProvider(http),
     )
 
     val places = PlaceRepository(database.places(), settings, locationService, registry.geocoding)

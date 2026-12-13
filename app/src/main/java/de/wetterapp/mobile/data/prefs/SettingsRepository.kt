@@ -51,7 +51,7 @@ class SettingsRepository(private val context: Context) {
         val notifiedAlerts = stringSetPreferencesKey("notified_alert_ids")
         val pollenNotifiedDay = stringPreferencesKey("pollen_notified_day")
         val animations = booleanPreferencesKey("animations")
-        val tileOrder = stringPreferencesKey("dashboard_tile_order")
+        val tileOrder = stringPreferencesKey("dashboard_tile_order_v2") // v2: neue Standardreihenfolge mit dem Design 1.0b
         val snowMode = stringPreferencesKey("tile_snow_mode")
         val sunMode = stringPreferencesKey("tile_sun_mode")
         val skiArea = stringPreferencesKey("ski_area_json")

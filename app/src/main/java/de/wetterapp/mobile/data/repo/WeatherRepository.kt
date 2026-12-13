@@ -9,6 +9,7 @@ import de.wetterapp.mobile.domain.AirQualityData
 import de.wetterapp.mobile.domain.AlertsData
 import de.wetterapp.mobile.domain.AppSettings
 import de.wetterapp.mobile.domain.Geo
+import de.wetterapp.mobile.domain.GroundData
 import de.wetterapp.mobile.domain.Place
 import de.wetterapp.mobile.domain.PollenData
 import de.wetterapp.mobile.domain.RadarTimeline
@@ -49,6 +50,7 @@ data class DashboardState(
     val pollen: Section<PollenData> = Section(),
     val alerts: Section<AlertsData> = Section(),
     val snow: Section<SnowData> = Section(),
+    val ground: Section<GroundData> = Section(),
     val refreshing: Boolean = false,
     val lastRefreshAttempt: Long? = null,
 )
@@ -96,6 +98,7 @@ class WeatherRepository(
         val p = readCache("pollen:${s.pollenProvider}:$key", PollenData.serializer())
         val al = readCache("alerts:$key", AlertsData.serializer())
         val sn = readCache("snow:$key", SnowData.serializer())
+        val gr = readCache("ground:$key", GroundData.serializer())
         _state.update { st ->
             if (st.place?.id != place.id) st else st.copy(
                 weather = if (st.weather.data == null && w != null) Section(w.first, fromCache = true, fetchedAt = w.second) else st.weather,
@@ -103,6 +106,7 @@ class WeatherRepository(
                 pollen = if (st.pollen.data == null && p != null) Section(p.first, fromCache = true, fetchedAt = p.second) else st.pollen,
                 alerts = if (st.alerts.data == null && al != null) Section(al.first, fromCache = true, fetchedAt = al.second) else st.alerts,
                 snow = if (st.snow.data == null && sn != null) Section(sn.first, fromCache = true, fetchedAt = sn.second) else st.snow,
+                ground = if (st.ground.data == null && gr != null) Section(gr.first, fromCache = true, fetchedAt = gr.second) else st.ground,
             )
         }
     }
@@ -117,7 +121,7 @@ class WeatherRepository(
                     refreshing = true, lastRefreshAttempt = System.currentTimeMillis(),
                     weather = it.weather.copy(loading = true), air = it.air.copy(loading = true),
                     pollen = it.pollen.copy(loading = true), alerts = it.alerts.copy(loading = true),
-                    snow = it.snow.copy(loading = true),
+                    snow = it.snow.copy(loading = true), ground = it.ground.copy(loading = true),
                 )
             }
             coroutineScope {
@@ -126,7 +130,8 @@ class WeatherRepository(
                 val p = async { loadPollen(place, s, force) }
                 val al = async { loadAlerts(place, s, force) }
                 val sn = async { loadSnow(place, force) }
-                val results = listOf(w, a, p, al, sn)
+                val gr = async { loadGround(place, force) }
+                val results = listOf(w, a, p, al, sn, gr)
                 results.forEach { it.await() }
             }
             _state.update { it.copy(refreshing = false) }
@@ -208,6 +213,14 @@ class WeatherRepository(
             registry.snow.fetch(place, ski)
         }
         _state.update { if (it.place?.id == place.id) it.copy(snow = merge(it.snow, result)) else it }
+    }
+
+    private suspend fun loadGround(place: Place, force: Boolean) {
+        val key = "ground:${Geo.cacheKey(place.lat, place.lon)}"
+        val result = cached(key, GroundData.serializer(), if (force) 10 * MIN else 30 * MIN) {
+            registry.ground.fetch(place)
+        }
+        _state.update { if (it.place?.id == place.id) it.copy(ground = merge(it.ground, result)) else it }
     }
 
     // ---------------------------------------------------------------------------------

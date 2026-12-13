@@ -30,13 +30,14 @@ data class SavedPlaceEntity(
     val postcode: String?,
     val sortOrder: Int,
     val addedAt: Long,
+    val district: String? = null,
 ) {
-    fun toPlace() = Place(id, name, region, country, countryCode, lat, lon, elevation, timezone, postcode)
+    fun toPlace() = Place(id, name, region, country, countryCode, lat, lon, elevation, timezone, postcode, district = district)
 
     companion object {
         fun from(p: Place, order: Int) = SavedPlaceEntity(
             p.id, p.name, p.region, p.country, p.countryCode, p.lat, p.lon, p.elevation, p.timezone, p.postcode,
-            order, System.currentTimeMillis(),
+            order, System.currentTimeMillis(), p.district,
         )
     }
 }
@@ -96,7 +97,7 @@ interface CacheDao {
     suspend fun clear()
 }
 
-@Database(entities = [SavedPlaceEntity::class, CacheEntity::class], version = 1, exportSchema = true)
+@Database(entities = [SavedPlaceEntity::class, CacheEntity::class], version = 2, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun places(): PlaceDao
     abstract fun cache(): CacheDao
@@ -106,8 +107,15 @@ abstract class AppDatabase : RoomDatabase() {
          * Hinweis für Updates: Schemaänderungen immer mit Migrationen ausliefern
          * (addMigrations), niemals destruktiv – sonst gehen Favoriten verloren.
          */
+        /** 1 → 2: Landkreis zu gespeicherten Orten (Favoriten bleiben erhalten). */
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE saved_places ADD COLUMN district TEXT")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "wetterapp.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "wetterapp.db").addMigrations(MIGRATION_1_2).build()
     }
 }
 

@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -115,13 +118,13 @@ object Routes {
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
-/** Reiter der Navigationsleiste. Ist die Schnee-Kachel aus (bzw. außerhalb der Saison), ersetzt „Vorhersage“ den Schnee-Reiter. */
-private fun tabsFor(showSnow: Boolean) = listOf(
+/** Reiter der Navigationsleiste (Design 1.0b). Schnee & Wintersport: Startseiten-Kachel (saisonal) und „Mehr“. */
+private val appTabs = listOf(
     Tab(Routes.HOME, "Wetter", AppIcons.Sun),
     Tab(Routes.RADAR, "Radar", AppIcons.Radar),
-    if (showSnow) Tab(Routes.SNOW, "Schnee", AppIcons.Snowflake) else Tab(Routes.FORECAST, "Vorhersage", AppIcons.Forecast),
-    Tab(Routes.POLLEN, "Pollen", AppIcons.Tulip),
-    Tab(Routes.MORE, "Mehr", AppIcons.Menu),
+    Tab(Routes.WARNINGS, "Warnungen", AppIcons.Warning),
+    Tab(Routes.POLLEN, "Pollen", AppIcons.PollenDots),
+    Tab(Routes.MORE, "Mehr", AppIcons.Person),
 )
 
 @Composable
@@ -133,7 +136,8 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val dashboard by vm.dashboard.collectAsStateWithLifecycle()
-    val tabs = tabsFor(de.wetterapp.mobile.domain.Seasonal.showSnow(settings, dashboard.snow.data))
+    val tabs = appTabs
+    val alertLevel = dashboard.alerts.data?.alerts?.maxOfOrNull { it.severity.level }
 
     // Standortberechtigung (genau oder ungefähr – beides wird akzeptiert).
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -147,7 +151,7 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
     LaunchedEffect(pendingRoute) {
         if (pendingRoute != null) {
             when (pendingRoute) {
-                "warnings" -> nav.navigate(Routes.WARNINGS)
+                "warnings" -> nav.navigateTab(Routes.WARNINGS)
                 "pollen" -> nav.navigateTab(Routes.POLLEN)
             }
             onRouteConsumed()
@@ -200,11 +204,11 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
                     vm = vm,
                     onOpenLocations = { nav.navigate(Routes.locations()) },
                     onSearch = { nav.navigate(Routes.locations(search = true)) },
-                    onWarnings = { nav.navigate(Routes.WARNINGS) },
+                    onWarnings = { nav.navigateTab(Routes.WARNINGS) },
                     onForecast = { if (tabs.any { it.route == Routes.FORECAST }) nav.navigateTab(Routes.FORECAST) else nav.navigate(Routes.FORECAST) },
                     onDay = { nav.navigate(Routes.day(it)) },
                     onRadar = { nav.navigateTab(Routes.RADAR) },
-                    onSnow = { nav.navigateTab(Routes.SNOW) },
+                    onSnow = { nav.navigate(Routes.SNOW) },
                     onPollen = { nav.navigateTab(Routes.POLLEN) },
                     onAir = { nav.navigate(Routes.AIR) },
                     onAstro = { nav.navigate(Routes.ASTRO) },
@@ -215,7 +219,7 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
             composable(Routes.RADAR) {
                 RadarScreen(vm = vm, fullscreen = fullscreen, onToggleFullscreen = { fullscreen = !fullscreen })
             }
-            composable(Routes.SNOW) { SnowScreen(vm = vm) }
+            composable(Routes.SNOW) { SnowScreen(vm = vm, onBack = { nav.popBackStack() }) }
             composable(Routes.POLLEN) { PollenScreen(vm = vm) }
             composable(Routes.MORE) {
                 MoreScreen(
@@ -233,7 +237,7 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
             composable(Routes.AIR) { AirQualityScreen(vm = vm, onBack = { nav.popBackStack() }) }
             composable(Routes.ASTRO) { AstroScreen(vm = vm, onBack = { nav.popBackStack() }) }
             composable(Routes.WARNINGS) {
-                WarningsScreen(vm = vm, onBack = { nav.popBackStack() }, onSettings = { nav.navigate(Routes.SETTINGS) })
+                WarningsScreen(vm = vm, onBack = null, onSettings = { nav.navigate(Routes.SETTINGS) })
             }
             composable(
                 Routes.LOCATIONS,
@@ -274,7 +278,7 @@ fun AppRoot(container: AppContainer, pendingRoute: String?, onRouteConsumed: () 
                     )
                 }
                 Box(Modifier.fillMaxWidth().then(if (backdrop) Modifier.background(WColors.BgBottom) else Modifier)) {
-                    BottomBar(tabs, currentRoute) { nav.navigateTab(it) }
+                    BottomBar(tabs, currentRoute, alertLevel) { nav.navigateTab(it) }
                 }
             }
         }
@@ -302,57 +306,62 @@ private fun NavHostController.navigateTab(route: String) {
     }
 }
 
-/** Untere Navigationsleiste wie in der Vorlage: schwebend, gerundet, aktiver Reiter mit Leuchtkante. */
+/** Untere Navigationsleiste (Design 1.0b): flach, volle Breite, aktiver Reiter mit Leuchtlinie oben. */
 @Composable
-private fun BottomBar(tabs: List<Tab>, currentRoute: String?, onSelect: (String) -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        Modifier
-            .navigationBarsPadding()
-            .padding(start = 13.dp, end = 13.dp, bottom = 8.dp)
-            .fillMaxWidth()
-            .height(WDims.NavHeight)
-            .clip(shape)
-            .background(WColors.NavBg)
-            .border(1.dp, WColors.NavBorder, shape),
-    ) {
-        tabs.forEach { tab ->
-            val selected = currentRoute == tab.route
-            // Weicher Übergang des aktiven Reiters (Hintergrund, Leuchtkante, Farbe)
-            val sel by animateFloatAsState(if (selected) 1f else 0f, tween(260), label = "tab")
-            val tint by animateColorAsState(if (selected) WColors.Accent else WColors.NavUnselected, tween(260), label = "tint")
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .drawBehind {
-                        if (sel > 0f) {
-                            drawRect(Brush.verticalGradient(listOf(WColors.NavSelectedTop, WColors.NavSelectedBottom)), alpha = sel)
-                            val inset = size.width * (1f - sel) / 2f
-                            drawLine(WColors.NavIndicator, Offset(inset, 1f), Offset(size.width - inset, 1f), 2.5.dp.toPx())
+private fun BottomBar(tabs: List<Tab>, currentRoute: String?, alertLevel: Int?, onSelect: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF14202F), Color(0xFF0C1522))))) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(WColors.NavBorder.copy(alpha = 0.8f)))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(WDims.NavHeight)) {
+            tabs.forEach { tab ->
+                val selected = currentRoute == tab.route
+                val sel by animateFloatAsState(if (selected) 1f else 0f, tween(260), label = "tab")
+                val tint by animateColorAsState(if (selected) WColors.TextPrimary else WColors.NavUnselected, tween(260), label = "tint")
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .drawBehind {
+                            if (sel > 0f) {
+                                val lineW = size.width * 0.62f * sel
+                                drawLine(
+                                    WColors.NavIndicator, Offset((size.width - lineW) / 2, 1.5.dp.toPx()), Offset((size.width + lineW) / 2, 1.5.dp.toPx()),
+                                    3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                )
+                                drawRect(
+                                    Brush.verticalGradient(listOf(WColors.NavIndicator.copy(alpha = 0.16f * sel), Color.Transparent), endY = size.height * 0.8f),
+                                )
+                            }
+                        }
+                        .semantics {
+                            this.selected = selected
+                            contentDescription = tab.label
+                        }
+                        .clickable(role = Role.Tab) { onSelect(tab.route) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box {
+                        if (tab.route == Routes.HOME && selected) {
+                            de.wetterapp.mobile.ui.components.WeatherGlyph(
+                                de.wetterapp.mobile.domain.WeatherCondition.PARTLY_CLOUDY, true, 26.dp,
+                                Modifier.graphicsLayer { scaleX = 0.85f + 0.15f * sel; scaleY = 0.85f + 0.15f * sel },
+                            )
+                        } else {
+                            Icon(
+                                tab.icon, null, tint = if (tab.route == Routes.WARNINGS && alertLevel != null && !selected) (WColors.WarningColors[alertLevel] ?: tint) else tint,
+                                modifier = Modifier.size(25.dp).graphicsLayer { scaleX = 1f + 0.08f * sel; scaleY = 1f + 0.08f * sel },
+                            )
+                        }
+                        if (tab.route == Routes.WARNINGS && alertLevel != null) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-1).dp).size(8.dp).clip(CircleShape)
+                                    .background(WColors.WarningColors[alertLevel] ?: WColors.HighRed),
+                            )
                         }
                     }
-                    .semantics {
-                        this.selected = selected
-                        contentDescription = tab.label
-                    }
-                    .clickable(role = Role.Tab) { onSelect(tab.route) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                if (tab.route == Routes.HOME && selected) {
-                    de.wetterapp.mobile.ui.components.WeatherGlyph(
-                        de.wetterapp.mobile.domain.WeatherCondition.PARTLY_CLOUDY, true, 24.dp,
-                        Modifier.graphicsLayer { scaleX = 0.85f + 0.15f * sel; scaleY = 0.85f + 0.15f * sel },
-                    )
-                } else {
-                    Icon(
-                        tab.icon, null, tint = tint,
-                        modifier = Modifier.size(22.dp).graphicsLayer { scaleX = 1f + 0.08f * sel; scaleY = 1f + 0.08f * sel },
-                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(tab.label, style = WType.NavLabel.copy(color = tint, fontSize = 11.sp), maxLines = 1)
                 }
-                Spacer(Modifier.height(3.dp))
-                Text(tab.label, style = WType.NavLabel.copy(color = tint))
             }
         }
     }

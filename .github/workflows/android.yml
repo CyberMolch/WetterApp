@@ -68,9 +68,16 @@ jobs:
                    "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=47.49&lon=11.09" \
                    "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%3Bnode%5B%22natural%22%3D%22peak%22%5D%5B%22ele%22%5D(around%3A15000%2C47.49%2C11.09)%3Bout%20body%205%3B" \
                    "https://overpass.kumi.systems/api/interpreter?data=%5Bout%3Ajson%5D%3Bnode(1)%3Bout%3B" \
-                   "https://tiles.openfreemap.org/styles/liberty"; do
+                   "https://tiles.openfreemap.org/styles/liberty" \
+                   "https://tiles.openfreemap.org/styles/dark" \
+                   "https://api.open-meteo.com/v1/forecast?latitude=51.73&longitude=13.04&hourly=soil_temperature_0cm,soil_moisture_0_to_1cm&minutely_15=precipitation&forecast_minutely_15=8&forecast_days=1" \
+                   "https://geocoding-api.open-meteo.com/v1/search?name=Annaburg&count=1&language=de"; do
             echo "$(curl -s -o /dev/null -m 30 -A 'WetterApp-CI/1.0 (+https://github.com/CyberMolch/WetterApp)' -w '%{http_code} %{time_total}s' "$u") $u"
           done | tee out/network-check.txt
+          curl -s -m 30 "https://api.open-meteo.com/v1/forecast?latitude=51.73&longitude=13.04&hourly=soil_temperature_0cm,soil_temperature_6cm,soil_moisture_0_to_1cm&minutely_15=precipitation&forecast_minutely_15=8&forecast_days=1" | head -c 1500 >> out/network-check.txt || true
+          echo >> out/network-check.txt
+          curl -s -m 30 "https://geocoding-api.open-meteo.com/v1/search?name=Annaburg&count=1&language=de" | head -c 800 >> out/network-check.txt || true
+          echo >> out/network-check.txt
           curl -s -m 30 -A 'WetterApp-CI/1.0' "https://maps.dwd.de/geoserver/dwd/Niederschlagsradar/ows?service=WMS&version=1.3.0&request=GetCapabilities" | grep -o '<Dimension[^>]*>[^<]*</Dimension>' | head -3 >> out/network-check.txt || true
 
       - name: Vorherige Version (HEAD~1) als Basis für den Update-Test bauen

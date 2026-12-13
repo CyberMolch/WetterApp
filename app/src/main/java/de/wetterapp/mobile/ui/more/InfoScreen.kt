@@ -113,6 +113,13 @@ private val licenses = listOf(
 )
 
 private val changelog = listOf(
+    Block(
+        "1.0b (versionCode 7)",
+        "Neues Design: animierter, wetterabhängiger Hintergrund beim aktuellen Wetter (Himmel, Sonne/Mond, Wolken, Schnee, Regen, " +
+            "Nebel, Gewitter, Landschaft nach Höhe), Kopfzeile mit PLZ, Landkreis und Höhe, Warnbanner mit Warnstufe, Infoleiste mit Böen, " +
+            "Niederschlag, Schnee und Bodentemperatur, Live-Radar mit Zeitleiste und Maßstab, stündliche Kurve mit 15-Minuten-Niederschlag, " +
+            "Wind und „Beste Trockenzeit“, neue Kachel „Boden & Pollen“, 7-Tage-Trend; Leiste Wetter · Radar · Warnungen · Pollen · Mehr.",
+    ),
     Block("1.0a (versionCode 6)", "Versionsbezeichnung neu begonnen (vorher 1.2.1). Beim Scrollen läuft der Inhalt nicht mehr neben, unter oder durch die untere Navigationsleiste."),
     Block(
         "1.2.1 (versionCode 5)",

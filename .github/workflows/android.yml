@@ -115,6 +115,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: python3 ci/update_test.py 2>&1 | tee out/update-test.log; python3 ci/device_test.py 2>&1 | tee out/device-console.log; python3 ci/release_smoke.py 2>&1 | tee out/release-smoke.log

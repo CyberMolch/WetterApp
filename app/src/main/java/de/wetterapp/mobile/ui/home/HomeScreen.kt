@@ -272,7 +272,11 @@ private fun placeTitle(place: Place?): String =
 
 private fun placeSubtitle(place: Place?, weather: WeatherData?): String {
     if (place == null) return "Kein Ort gewählt"
-    val area = place.district?.takeIf { it.isNotBlank() && it != place.name } ?: place.region ?: place.country
+    // In Deutschland ist der OSM-„county“ stets ein Landkreis (kreisfreie Städte haben keinen).
+    val district = place.district?.takeIf { it.isNotBlank() && it != place.name }?.let { d ->
+        if (place.countryCode.equals("DE", true) && !d.contains("kreis", true) && !d.contains("Region", true) && !place.isCurrentLocation) "Landkreis $d" else d
+    }
+    val area = district ?: place.region ?: place.country
     val elev = place.elevation ?: weather?.elevation
     val terrain = Ground.terrain(elev)?.let { t -> if (elev != null) "$t (${elev.roundToInt()} m ü. NN)" else t }
     return listOfNotNull(area, terrain).joinToString(" • ").ifBlank { place.title }
@@ -284,7 +288,7 @@ private fun Header(state: DashboardState, onTitle: () -> Unit, onSearch: () -> U
     Column(Modifier.fillMaxWidth().statusBarsPadding()) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
             // App-Name nur, wenn der Ortsname daneben noch vollständig Platz hat
-            val wide = maxWidth >= 400.dp && placeTitle(place).length <= 18
+            val wide = maxWidth >= 380.dp && placeTitle(place).length <= 16
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppLogo(Modifier.size(30.dp))
                 if (wide) {

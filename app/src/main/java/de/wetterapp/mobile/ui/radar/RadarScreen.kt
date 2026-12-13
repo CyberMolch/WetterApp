@@ -83,7 +83,12 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.BackgroundLayer
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillExtrusionLayer
+import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.SymbolLayer
@@ -592,11 +597,49 @@ fun RadarPreview(lat: Double, lon: Double, state: RadarPreviewState, modifier: M
 
     Box(modifier) {
         MapLibreView(
-            styleUrl = MapStyle.DARK.url, fallbackStyleUrl = settings?.mapStyle?.url ?: MapStyle.STANDARD.url,
+            styleUrl = MapStyle.STANDARD.url,
             lat = lat, lon = lon,
-            onMap = {}, onStyle = { style = it },
+            onMap = {}, onStyle = { darkenStyle(it); style = it },
             modifier = Modifier.fillMaxSize(), interactive = false, zoom = zoom,
         )
+    }
+}
+
+/**
+ * Färbt den Standard-Kartenstil (OpenFreeMap Liberty, mit Ortsnamen) für die Vorschau dunkel ein –
+ * passend zum App-Design. Gebäude, POIs und Straßenschilder werden ausgeblendet, Ortsnamen hell mit Halo.
+ */
+private fun darkenStyle(style: Style) {
+    style.layers.forEach { l ->
+        val id = l.id.lowercase()
+        runCatching {
+            when (l) {
+                is BackgroundLayer -> l.setProperties(PropertyFactory.backgroundColor("#1D2731"))
+                is FillExtrusionLayer -> l.setProperties(PropertyFactory.visibility(Property.NONE))
+                is FillLayer -> when {
+                    "water" in id || "ocean" in id || "lake" in id -> l.setProperties(PropertyFactory.fillColor("#13263A"), PropertyFactory.fillOutlineColor("#13263A"))
+                    "building" in id -> l.setProperties(PropertyFactory.visibility(Property.NONE))
+                    listOf("park", "wood", "forest", "grass", "landcover", "nature", "farmland", "scrub").any { it in id } ->
+                        l.setProperties(PropertyFactory.fillColor("#22332B"), PropertyFactory.fillOpacity(0.55f))
+                    else -> l.setProperties(PropertyFactory.fillColor("#26313D"), PropertyFactory.fillOpacity(0.45f))
+                }
+                is LineLayer -> when {
+                    "water" in id || "river" in id || "stream" in id || "canal" in id -> l.setProperties(PropertyFactory.lineColor("#1E3A57"))
+                    "boundary" in id || "admin" in id -> l.setProperties(PropertyFactory.lineColor("#7B889A"), PropertyFactory.lineOpacity(0.7f))
+                    "casing" in id -> l.setProperties(PropertyFactory.lineColor("#222C38"))
+                    else -> l.setProperties(PropertyFactory.lineColor("#3E4A5B"))
+                }
+                is SymbolLayer -> when {
+                    listOf("poi", "shield", "housenum", "oneway", "aeroway", "airport").any { it in id } ->
+                        l.setProperties(PropertyFactory.visibility(Property.NONE))
+                    else -> l.setProperties(
+                        PropertyFactory.textColor("#DCE6F0"), PropertyFactory.textHaloColor("#0D1520"),
+                        PropertyFactory.textHaloWidth(1.5f), PropertyFactory.iconOpacity(0.6f),
+                    )
+                }
+                else -> Unit
+            }
+        }
     }
 }
 

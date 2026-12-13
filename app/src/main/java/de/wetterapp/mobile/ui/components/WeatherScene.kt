@@ -91,13 +91,13 @@ fun WeatherScene(
             .drawWithCache {
                 val w = size.width
                 val h = size.height
-                val horizon = h * 0.74f
+                val horizon = h * 0.80f
                 val sky = skyBrush(kind, isDay, h)
                 val land = landscape(terrain, w, h, horizon)
                 val particles = Particles.make(kind, condition)
                 val stars = if (!isDay && (kind == SceneKind.CLEAR || kind == SceneKind.PARTLY)) Stars.make(70) else emptyList()
                 val clouds = Clouds.make(kind)
-                val fadeMask = Brush.verticalGradient(0f to Color.Black, 0.80f to Color.Black, 1f to Color.Transparent)
+                val fadeMask = Brush.verticalGradient(0f to Color.Black, 0.86f to Color.Black, 1f to Color.Transparent)
                 val textScrim = Brush.horizontalGradient(
                     0f to Color(0xA6071120), 0.55f to Color(0x40071120), 0.8f to Color(0x00071120),
                 )
@@ -469,7 +469,7 @@ private object Particles {
             SNOW_HEAVY -> 170
             SNOW -> 120
             SNOW_SHOWERS -> 95
-            SNOW_LIGHT -> 70
+            SNOW_LIGHT -> 90
             else -> 0
         }
         val rainCount = when (c) {
@@ -491,7 +491,7 @@ private object Particles {
     }
 
     private fun snow(i: Int) = Particle(
-        x = rnd(i, 51), y = rnd(i, 52), size = 0.9f + rnd(i, 53) * rnd(i, 54) * 3.2f,
+        x = rnd(i, 51), y = rnd(i, 52), size = 1.2f + rnd(i, 53) * rnd(i, 54) * 3.2f,
         speed = 4 + (i % 6), phase = rnd(i, 55), snow = true,
     )
 
@@ -511,9 +511,9 @@ private fun DrawScope.drawParticles(ps: List<Particle>, kind: SceneKind, w: Floa
             val y = prog * (h + 20 * d) - 10 * d
             val sway = sin((t * p.speed * 0.8f + p.phase) * 2f * PI.toFloat()) * 9f * d
             val x = ((p.x * w + sway + wind * prog * w * 0.18f) % w + w) % w
-            val near = p.size / 4.1f
+            val near = p.size / 4.4f
             val r = p.size * d
-            if (p.size > 3.2f) {
+            if (p.size > 3.5f) {
                 // Nahe, unscharfe Flocke (Bokeh)
                 drawCircle(
                     Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0f)), center = Offset(x, y), radius = r * 1.8f),

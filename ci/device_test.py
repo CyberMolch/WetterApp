@@ -132,7 +132,7 @@ if tap_text("Details", exact=False):
 tap_text("Wetter"); time.sleep(3)
 if tap_text("Ort suchen"):
     time.sleep(2); sh("adb shell input text Annaburg"); time.sleep(7); shot("22_search")
-    if tap_text("Annaburg", exact=False):
+    if tap_text("Sachsen-Anhalt", exact=False):
         time.sleep(25)
         shot("23_annaburg")
         sh("adb shell input swipe 540 1900 540 900 600"); time.sleep(10); shot("24_annaburg_b")

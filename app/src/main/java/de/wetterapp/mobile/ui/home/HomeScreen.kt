@@ -283,7 +283,8 @@ private fun Header(state: DashboardState, onTitle: () -> Unit, onSearch: () -> U
     val place = state.place
     Column(Modifier.fillMaxWidth().statusBarsPadding()) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
-            val wide = maxWidth >= 380.dp
+            // App-Name nur, wenn der Ortsname daneben noch vollständig Platz hat
+            val wide = maxWidth >= 400.dp && placeTitle(place).length <= 18
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppLogo(Modifier.size(30.dp))
                 if (wide) {
@@ -568,25 +569,43 @@ private fun InfoStrip(weather: WeatherData, hour: HourlyPoint?, units: Units, sn
     val hum = cur?.humidity ?: hour?.humidity
     val precip = hour?.precipitation ?: cur?.precipitation
     val shape = RoundedCornerShape(12.dp)
-    Row(
+    val windText = buildString {
+        append("${units.windSpeed(wind)} ${Geo.compass(dir)}")
+        if (gust != null && wind != null && gust > wind + 3) append(" (Böen ${units.windSpeed(gust).substringBefore(' ')})")
+    }
+    val humText = Fmt.percent(hum) + (precip?.let { " (${units.precipitation(it)})" } ?: "")
+    val showSnow = (snowCm ?: 0.0) >= 0.5
+    val uv = cur?.uvIndex ?: hour?.uvIndex
+    val items: List<@Composable (Modifier) -> Unit> = listOf(
+        { m -> StripItem(AppIcons.Wind, WColors.AccentLight, windText, m, null) },
+        { m -> StripItem(AppIcons.Drop, WColors.Drop, humText, m, null) },
+        { m ->
+            if (showSnow) StripItem(AppIcons.Snowflake, Color(0xFFBFE3FF), "${units.snowCm(snowCm)} Schnee", m, null)
+            else StripItem(AppIcons.Sun, WColors.Sun, if (uv != null) "UV-Index ${uv.roundToInt()}" else "UV: k. A.", m, onUv)
+        },
+        { m -> StripItem(AppIcons.Thermometer, WColors.TextSecondary, "Boden: ${units.tempSignedUnit(soilTemp)}", m, null) },
+    )
+    BoxWithConstraints(
         Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding).clip(shape)
-            .background(Color(0xBF0F1A29)).border(1.dp, Color(0x664B5F78), shape)
-            .padding(horizontal = 6.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(Color(0xBF0F1A29)).border(1.dp, Color(0x664B5F78), shape),
     ) {
-        val windText = buildString {
-            append("${units.windSpeed(wind)} ${Geo.compass(dir)}")
-            if (gust != null && wind != null && gust > wind + 3) append(" (Böen ${units.windSpeed(gust).substringBefore(' ')})")
-        }
-        StripItem(AppIcons.Wind, WColors.AccentLight, windText, Modifier.weight(1.5f), null)
-        StripItem(AppIcons.Drop, WColors.Drop, Fmt.percent(hum) + (precip?.let { " (${units.precipitation(it)})" } ?: ""), Modifier.weight(1.15f), null)
-        if ((snowCm ?: 0.0) >= 0.5) {
-            StripItem(AppIcons.Snowflake, Color(0xFFBFE3FF), "${units.snowCm(snowCm)} Schnee", Modifier.weight(1f), null)
+        if (maxWidth >= 460.dp) {
+            // Breite Displays: eine Zeile wie im Entwurf
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                items[0](Modifier.weight(1.45f)); items[1](Modifier.weight(1.1f)); items[2](Modifier.weight(1f)); items[3](Modifier.weight(1f))
+            }
         } else {
-            val uv = cur?.uvIndex ?: hour?.uvIndex
-            StripItem(AppIcons.Sun, WColors.Sun, if (uv != null) "UV-Index ${uv.roundToInt()}" else "UV: k. A.", Modifier.weight(1f), onUv)
+            // Telefone: 2 × 2, damit die Werte gut lesbar groß bleiben
+            Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    items[0](Modifier.weight(1.2f)); VerticalDivider(); items[1](Modifier.weight(1f))
+                }
+                ThinDivider(Modifier.padding(vertical = 5.dp), color = Color(0x334B5F78))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    items[2](Modifier.weight(1.2f)); VerticalDivider(); items[3](Modifier.weight(1f))
+                }
+            }
         }
-        StripItem(AppIcons.Thermometer, WColors.TextSecondary, "Boden: ${units.tempSignedUnit(soilTemp)}", Modifier.weight(1.05f), null)
     }
 }
 
@@ -598,9 +617,9 @@ private fun StripItem(icon: androidx.compose.ui.graphics.vector.ImageVector, tin
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
-        Spacer(Modifier.width(4.dp))
-        AutoText(text, WType.Strip.copy(fontSize = 13.sp), minSize = 7.5.sp)
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(5.dp))
+        AutoText(text, WType.Strip.copy(fontSize = 14.sp), minSize = 8.sp)
     }
 }
 
@@ -1113,7 +1132,7 @@ private fun SoilBox(state: DashboardState, units: Units, now: Long, modifier: Mo
                 add("Bodenfeuchte: ${(m * 100).roundToInt()} Vol.-%" + (Ground.moistureLabel(m)?.let { " ($it)" } ?: ""))
             }
         }
-        lines.forEach { AutoText("• $it", WType.Body.copy(fontSize = 12.5.sp, lineHeight = 17.sp), minSize = 8.sp) }
+        lines.forEach { Text("• $it", style = WType.Body.copy(fontSize = 12.5.sp, lineHeight = 16.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
         Spacer(Modifier.height(2.dp))
         Text("Modellwerte (Open-Meteo)", style = WType.Caption.copy(fontSize = 9.5.sp))
     }
@@ -1141,12 +1160,12 @@ private fun PollenBox(state: DashboardState, pollen: PollenData?, modifier: Modi
             WType.PollenLevel.copy(color = pollenColor(max), fontSize = 17.sp, lineHeight = 23.sp), minSize = 11.sp,
         )
         val strongest = day.entries.filter { (it.level?.dwdValue ?: 0.0) > 0 }.maxByOrNull { it.level?.dwdValue ?: 0.0 }
-        AutoText(
+        Text(
             "• " + if (strongest != null) "Stärkste: ${strongest.type.label} (${strongest.level?.shortLabel?.lowercase(Locale.GERMANY)})" else "Derzeit kein Pollenflug",
-            WType.Body.copy(fontSize = 12.5.sp, lineHeight = 17.sp), minSize = 8.sp,
+            style = WType.Body.copy(fontSize = 12.5.sp, lineHeight = 16.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
         pollen.days.getOrNull(1)?.let { tomorrow ->
-            AutoText("• Morgen: ${tomorrow.maxLevel?.shortLabel ?: "k. A."}", WType.Body.copy(fontSize = 12.5.sp, lineHeight = 17.sp), minSize = 8.sp)
+            Text("• Morgen: ${tomorrow.maxLevel?.shortLabel ?: "k. A."}", style = WType.Body.copy(fontSize = 12.5.sp, lineHeight = 16.sp), maxLines = 1)
         }
         Spacer(Modifier.height(4.dp))
         ScaleBar(WColors.PollenScale, (index / 10.0).toFloat(), height = 5.dp)

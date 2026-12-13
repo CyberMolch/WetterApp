@@ -25,7 +25,18 @@ class PlaceRepository(
     private val settings: SettingsRepository,
     private val location: LocationService,
     private val geocoding: GeocodingProvider,
+    private val nominatim: de.wetterapp.mobile.data.provider.openmeteo.Nominatim? = null,
 ) {
+    /** Ergänzt Landkreis und Postleitzahl (OpenStreetMap Nominatim), falls die Ortssuche sie nicht liefert. */
+    private suspend fun enrich(place: Place): Place {
+        if ((place.district != null && place.postcode != null) || nominatim == null) return place
+        val a = runCatching { nominatim.reverse(place.lat, place.lon) }.getOrNull() ?: return place
+        return place.copy(
+            district = place.district ?: a.district?.takeIf { it != place.name },
+            postcode = place.postcode ?: a.postcode?.substringBefore(';')?.substringBefore(',')?.trim(),
+        )
+    }
+
     val favorites: Flow<List<Place>> = dao.observeAll().map { list -> list.map { it.toPlace() } }
 
     /** Aktuell ausgewählter Ort: Favorit, GPS-Ort oder – falls nichts gewählt – erster sinnvoller Ort. */
@@ -65,6 +76,14 @@ class PlaceRepository(
                 dao.upsert(SavedPlaceEntity.from(place, dao.maxOrder() + 1))
             }
             settings.setSelectedPlace(place.id)
+            // Landkreis/PLZ nachträglich ergänzen (Reihenfolge bleibt erhalten)
+            val stored = dao.byId(place.id)
+            if (stored != null && (stored.district == null || stored.postcode == null)) {
+                val e = enrich(stored.toPlace())
+                if (e.district != stored.district || e.postcode != stored.postcode) {
+                    dao.upsert(stored.copy(district = e.district, postcode = e.postcode))
+                }
+            }
         }
     }
 
@@ -85,11 +104,13 @@ class PlaceRepository(
                 geocoding.search(named.name).minByOrNull { Geo.distanceKm(it.lat, it.lon, named.lat, named.lon) }
                     ?.takeIf { Geo.distanceKm(it.lat, it.lon, named.lat, named.lon) < 25 }
             }.getOrNull()
+            // Kein Nominatim für den Gerätestandort: der Standort geht nur an die Wetterdienste.
             named.copy(
                 timezone = enriched?.timezone,
                 elevation = enriched?.elevation,
                 region = named.region ?: enriched?.region,
                 countryCode = named.countryCode ?: enriched?.countryCode,
+                district = named.district ?: enriched?.district,
             )
         }
         settings.setGpsPlace(place)

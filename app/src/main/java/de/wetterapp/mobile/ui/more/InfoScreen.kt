@@ -82,7 +82,9 @@ private val privacy = listOf(
         "Übertragene Daten",
         "An Open-Meteo, Bright Sky (DWD-Daten), MET Norway, DWD, RainViewer, OpenFreeMap und die Overpass-API (OpenStreetMap) " +
             "werden nur Koordinaten bzw. Kartenausschnitte, technische Verbindungsdaten (IP-Adresse) und eine App-Kennung (User-Agent) gesendet. " +
-            "Ortssuchen gehen an die Open-Meteo-Geocoding-API. Alle Verbindungen sind HTTPS-verschlüsselt.",
+            "Ortssuchen gehen an die Open-Meteo-Geocoding-API. Für einen manuell gewählten Ort (nicht deinen Gerätestandort) werden " +
+            "Landkreis und Postleitzahl einmalig über OpenStreetMap Nominatim ergänzt; die Skigebiet-Suche nutzt ebenfalls Nominatim. " +
+            "Alle Verbindungen sind HTTPS-verschlüsselt.",
     ),
     Block(
         "Speicherung",
@@ -105,7 +107,7 @@ private val licenses = listOf(
     Block("RainViewer", "Weltweite Radarkacheln, kostenlos für private und bildungsbezogene Nutzung, „Weather data by RainViewer“."),
     Block("Copernicus CAMS", "Luftqualität und Pollenmodell über Open-Meteo, © Copernicus Atmosphere Monitoring Service."),
     Block("Karten", "OpenFreeMap (Kacheln/Stile), © OpenMapTiles, Kartendaten © OpenStreetMap-Mitwirkende (ODbL). Kartenbibliothek MapLibre Native (BSD-2-Clause)."),
-    Block("OpenStreetMap / Overpass", "Skigebiete und Gipfelhöhen © OpenStreetMap-Mitwirkende, ODbL 1.0, Abfrage über overpass-api.de."),
+    Block("OpenStreetMap / Overpass / Nominatim", "Skigebiete, Gipfelhöhen, Landkreis und Postleitzahl © OpenStreetMap-Mitwirkende, ODbL 1.0, Abfrage über overpass-api.de und nominatim.openstreetmap.org."),
     Block("GeoNames", "Ortsnamen der Ortssuche (über Open-Meteo), CC BY 4.0."),
     Block("Schrift", "Inter von Rasmus Andersson, SIL Open Font License 1.1."),
     Block("Bibliotheken", "AndroidX/Jetpack Compose, Room, DataStore, WorkManager, Navigation (Apache 2.0); Kotlin & kotlinx (Apache 2.0); Retrofit & OkHttp (Apache 2.0); MapLibre Native (BSD-2-Clause)."),

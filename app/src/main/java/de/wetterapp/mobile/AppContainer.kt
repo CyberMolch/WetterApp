@@ -49,7 +49,10 @@ class AppContainer(context: Context) {
         ground = de.wetterapp.mobile.data.provider.openmeteo.OpenMeteoGroundProvider(http),
     )
 
-    val places = PlaceRepository(database.places(), settings, locationService, registry.geocoding)
+    val places = PlaceRepository(
+        database.places(), settings, locationService, registry.geocoding,
+        de.wetterapp.mobile.data.provider.openmeteo.Nominatim(http),
+    )
     val weather = WeatherRepository(registry, database.cache(), settings, appScope)
     val updates = UpdateChecker(context, http)
 }

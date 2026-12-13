@@ -70,6 +70,8 @@ jobs:
                    "https://overpass.kumi.systems/api/interpreter?data=%5Bout%3Ajson%5D%3Bnode(1)%3Bout%3B" \
                    "https://tiles.openfreemap.org/styles/liberty" \
                    "https://tiles.openfreemap.org/styles/dark" \
+                   "https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf" \
+                   "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&addressdetails=1&lat=51.733&lon=13.047" \
                    "https://api.open-meteo.com/v1/forecast?latitude=51.73&longitude=13.04&hourly=soil_temperature_0cm,soil_moisture_0_to_1cm&minutely_15=precipitation&forecast_minutely_15=8&forecast_days=1" \
                    "https://geocoding-api.open-meteo.com/v1/search?name=Annaburg&count=1&language=de"; do
             echo "$(curl -s -o /dev/null -m 30 -A 'WetterApp-CI/1.0 (+https://github.com/CyberMolch/WetterApp)' -w '%{http_code} %{time_total}s' "$u") $u"

@@ -167,6 +167,7 @@ sh(f"adb shell monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sle
 shot("31_after_update")
 
 open(f"{OUT}/logcat.txt", "w").write(sh("adb logcat -d -v time", timeout=120)[-400000:])
+open(f"{OUT}/mbgl-log.txt", "w").write(sh("adb logcat -d -v time -s Mbgl:V", timeout=120)[-200000:])
 open(f"{OUT}/app-log.txt", "w").write(sh("adb logcat -d -v time -s WetterApp:V Mbgl:W AndroidRuntime:E", timeout=120)[-200000:])
 open(f"{OUT}/crash.txt", "w").write(sh("adb logcat -d -b crash", timeout=60))
 print("CRASH" if crashed() else "KEIN ABSTURZ")

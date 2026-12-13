@@ -230,4 +230,30 @@ class Nominatim(private val client: OkHttpClient) {
             )
         }.sortedWith(compareByDescending<SkiArea> { it.subtitle?.startsWith("Skigebiet") == true || it.subtitle?.startsWith("Berg") == true })
     }
+
+    /**
+     * Landkreis und Postleitzahl zu Koordinaten (Rückwärtssuche, einmalig je gewähltem Ort).
+     * Liefert null bei Fehler oder Zeitüberschreitung – die Anzeige fällt dann auf das Bundesland zurück.
+     */
+    suspend fun reverse(lat: Double, lon: Double): NominatimAddress? {
+        val url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&addressdetails=1&accept-language=de" +
+            "&lat=${Geo.round4(lat)}&lon=${Geo.round4(lon)}"
+        val text = withTimeout(8_000) { Http.getString(client, url) }
+        return Http.json.decodeFromString(NominatimReverse.serializer(), text).address
+    }
+}
+
+@Serializable
+data class NominatimReverse(val address: NominatimAddress? = null)
+
+@Serializable
+data class NominatimAddress(
+    val county: String? = null,
+    val city_district: String? = null,
+    val city: String? = null,
+    val state_district: String? = null,
+    val postcode: String? = null,
+) {
+    /** Landkreis; bei kreisfreien Städten die Stadt selbst. */
+    val district: String? get() = county ?: state_district
 }

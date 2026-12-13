@@ -29,8 +29,9 @@ class PlaceRepository(
 ) {
     /** Ergänzt Landkreis und Postleitzahl (OpenStreetMap Nominatim), falls die Ortssuche sie nicht liefert. */
     private suspend fun enrich(place: Place): Place {
-        if ((place.district != null && place.postcode != null) || nominatim == null) return place
-        val a = runCatching { nominatim.reverse(place.lat, place.lon) }.getOrNull() ?: return place
+        val n = nominatim ?: return place
+        if (place.district != null && place.postcode != null) return place
+        val a = runCatching { n.reverse(place.lat, place.lon) }.getOrNull() ?: return place
         return place.copy(
             district = place.district ?: a.district?.takeIf { it != place.name },
             postcode = place.postcode ?: a.postcode?.substringBefore(';')?.substringBefore(',')?.trim(),

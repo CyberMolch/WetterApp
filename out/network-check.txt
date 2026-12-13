@@ -1,0 +1,16 @@
+200 0.082069s https://api.open-meteo.com/v1/forecast?latitude=47.49&longitude=11.09&current=temperature_2m
+200 0.331086s https://api.brightsky.dev/alerts?lat=47.49&lon=11.09
+200 1.201440s https://opendata.dwd.de/climate_environment/health/alerts/s31fg.json
+200 30.000333s https://maps.dwd.de/geoserver/dwd/Niederschlagsradar/ows?service=WMS&version=1.3.0&request=GetCapabilities
+200 0.345646s https://api.rainviewer.com/public/weather-maps.json
+200 0.861034s https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=47.49&lon=11.09
+000 30.001606s https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%3Bnode%5B%22natural%22%3D%22peak%22%5D%5B%22ele%22%5D(around%3A15000%2C47.49%2C11.09)%3Bout%20body%205%3B
+200 1.306770s https://overpass.kumi.systems/api/interpreter?data=%5Bout%3Ajson%5D%3Bnode(1)%3Bout%3B
+200 0.224397s https://tiles.openfreemap.org/styles/liberty
+200 0.035392s https://tiles.openfreemap.org/styles/dark
+200 0.045899s https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf
+200 0.049080s https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&addressdetails=1&lat=51.733&lon=13.047
+200 0.087729s https://api.open-meteo.com/v1/forecast?latitude=51.73&longitude=13.04&hourly=soil_temperature_0cm,soil_moisture_0_to_1cm&minutely_15=precipitation&forecast_minutely_15=8&forecast_days=1
+200 0.414440s https://geocoding-api.open-meteo.com/v1/search?name=Annaburg&count=1&language=de
+{"latitude":51.737972,"longitude":13.022347,"generationtime_ms":104.61246967315674,"utc_offset_seconds":0,"timezone":"GMT","timezone_abbreviation":"GMT","elevation":82.0,"minutely_15_units":{"time":"iso8601","precipitation":"mm"},"minutely_15":{"time":["2026-12-13T16:30","2026-12-13T16:45","2026-12-13T17:00","2026-12-13T17:15","2026-12-13T17:30","2026-12-13T17:45","2026-12-13T18:00","2026-12-13T18:15"],"precipitation":[0.50,0.20,0.00,0.00,0.00,0.00,0.00,0.10]},"hourly_units":{"time":"iso8601","soil_temperature_0cm":"°C","soil_temperature_6cm":"°C","soil_moisture_0_to_1cm":"m³/m³"},"hourly":{"time":["2026-12-13T00:00","2026-12-13T01:00","2026-12-13T02:00","2026-12-13T03:00","2026-12-13T04:00","2026-12-13T05:00","2026-12-13T06:00","2026-12-13T07:00","2026-12-13T08:00","2026-12-13T09:00","2026-12-13T10:00","2026-12-13T11:00","2026-12-13T12:00","2026-12-13T13:00","2026-12-13T14:00","2026-12-13T15:00","2026-12-13T16:00","2026-12-13T17:00","2026-12-13T18:00","2026-12-13T19:00","2026-12-13T20:00","2026-12-13T21:00","2026-12-13T22:00","2026-12-13T23:00"],"soil_temperature_0cm":[0.7,0.8,1.1,0.9,1.0,1.3,1.2,1.5,1.3,1.2,2.3,3.1,3.3,4.4,4.5,4.8,5.1,5.2,5.4,5.4,5.4,5.4,5.1,2.9],"soil_temperature_6cm":[2.1,1.9,1.9,1.8,1.8,1.8,1.7,1.8,1.9,1.6,1.8,2.2,2.3,2.8,3.3,3.7,4.0,4.2,4.3,4.5,4.6,4.7,4.7,4.4],"soil_moisture_0_to_1cm":[0.317,0.317,0.317,0.312,0.312,0.314,0.316,0.319,0.329,0.332,0.340,0.334,0.330,0.324,0.321,0.324,0.326,0.329,0.327,0.323,0.326,0.324,0.324,0.322]}}
+{"results":[{"id":2955999,"name":"Annaburg","latitude":51.73298,"longitude":13.04729,"elevation":78.0,"feature_code":"PPL","country_code":"DE","admin1_id":2842565,"admin3_id":2807345,"admin4_id":6550890,"timezone":"Europe/Berlin","population":3512,"country_id":2921044,"country":"Deutschland","admin1":"Sachsen-Anhalt","admin3":"Landkreis Wittenberg","admin4":"Annaburg"}],"generationtime_ms":0.21994114}

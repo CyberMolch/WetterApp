@@ -439,7 +439,8 @@ private fun AlertBanner(alerts: List<WeatherAlert>, tz: String?, now: Long, onCl
             withStyle(SpanStyle(color = WColors.TextTertiary)) { append("  ·  ") }
             withStyle(SpanStyle(color = color)) { append("Stufe $level") }
         }
-        top.expires?.let {
+        // Gültigkeit nur, wenn der Titel kurz ist – lieber weglassen als abgeschnitten anzeigen
+        top.expires?.takeIf { title.length + (if (more > 0) 3 else 0) <= 16 }?.let {
             withStyle(SpanStyle(color = WColors.TextTertiary)) { append("  ·  ") }
             withStyle(SpanStyle(color = WColors.TextSecondary)) { append("bis ${untilLabel(it, tz, now).removeSuffix(" Uhr")}") }
         }

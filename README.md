@@ -6,7 +6,7 @@ Native Android-App (Kotlin, Jetpack Compose) nach verbindlicher UI/UX-Vorlage. S
 |---|---|
 | App-Name | WetterApp |
 | Application-ID | `de.wetterapp.mobile` (Debug: `de.wetterapp.mobile.debug`) |
-| Version | 1.0b (versionCode 7) |
+| Version | 1.0c (versionCode 8) |
 | Android | ab Android 10 (API 29), Target/Compile SDK 36 |
 | Sprache | Deutsch |
 

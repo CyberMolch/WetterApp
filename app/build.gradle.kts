@@ -13,8 +13,8 @@ plugins {
 // Versionierung: Application-ID und Signaturschlüssel NIE ändern.
 // Für jedes Update versionCode erhöhen (siehe UPDATE.md).
 // ---------------------------------------------------------------------------
-val appVersionName = "1.0b"
-val appVersionCode = 7
+val appVersionName = "1.0c"
+val appVersionCode = 8
 
 // Release-Signatur: keystore.properties (nicht im Git) oder Umgebungsvariablen.
 val keystoreProps = Properties().apply {

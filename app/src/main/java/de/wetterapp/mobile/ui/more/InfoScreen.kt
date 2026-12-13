@@ -116,6 +116,11 @@ private val licenses = listOf(
 
 private val changelog = listOf(
     Block(
+        "1.0c (versionCode 8)",
+        "Warnbereich neu gestaltet: ruhige dunkle Karte mit Farbleiste, Symbol im Kreis, Ereignis in normaler Schreibweise, " +
+            "Stufenanzeige 1–4 und Gültigkeit; Status (Aktualisierung, Quelle) als zwei kleine Kapseln.",
+    ),
+    Block(
         "1.0b (versionCode 7)",
         "Neues Design: animierter, wetterabhängiger Hintergrund beim aktuellen Wetter (Himmel, Sonne/Mond, Wolken, Schnee, Regen, " +
             "Nebel, Gewitter, Landschaft nach Höhe), Kopfzeile mit PLZ, Landkreis und Höhe, Warnbanner mit Warnstufe, Infoleiste mit Böen, " +

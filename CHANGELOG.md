@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0c (versionCode 8) – 2026-12-13
+
+- Warnbereich oben neu gestaltet: dunkle Karte statt greller Rahmen mit Leuchten, Farbleiste und Symbol in Warnstufenfarbe, Ereignis in normaler Schreibweise („Glätte & Schneefall“ statt Großbuchstaben), Stufenanzeige mit 4 Segmenten und DWD-Bezeichnung, Gültigkeit in eigener Zeile; weitere Warnungen als „+N“; ab Stufe 3 pulsiert das Symbol
+- Statuszeile als zwei ruhige Kapseln: Aktualisierung (grüner bzw. gelber Punkt) und Quelle (antippen zum Wechseln)
+
 ## 1.0b (versionCode 7) – 2026-12-13
 
 Neues Design nach Entwurf (alle bisherigen Funktionen bleiben erhalten):

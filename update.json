@@ -1,0 +1,9 @@
+{
+  "versionCode": 9,
+  "versionName": "1.0d",
+  "apkUrl": "https://raw.githubusercontent.com/CyberMolch/WetterApp/updates/WetterApp-Android-1.0d-release.apk",
+  "sha256": "9f6d1116d135b963f5b516aa52083e471959a4e550484e3167425732bc0d90e6",
+  "minSdk": 29,
+  "publishedAt": "2026-12-13",
+  "changelog": ["Warnung oben dezenter dargestellt"]
+}

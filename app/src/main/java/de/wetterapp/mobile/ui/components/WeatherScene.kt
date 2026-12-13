@@ -7,7 +7,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -69,15 +73,27 @@ fun WeatherScene(
     modifier: Modifier = Modifier,
 ) {
     val animate = LocalAnimationsEnabled.current
-    val transition = rememberInfiniteTransition(label = "scene")
-    // Eine gemeinsame Zeitachse (60 s); alle Bewegungen laufen mit ganzzahligen Vielfachen → nahtlose Schleife.
-    val time: State<Float>? = if (animate) transition.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "t",
-    ) else null
     val stormy = condition == THUNDERSTORM || condition == HAIL
-    val flash: State<Float>? = if (animate && stormy) transition.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(7_000, easing = LinearEasing)), label = "flash",
-    ) else null
+    // Eine gemeinsame Zeitachse (60 s); alle Bewegungen laufen mit ganzzahligen Vielfachen → nahtlose Schleife.
+    // Bewusst auf ~30 Bilder/s begrenzt (schont Akku und schwache Geräte); pausiert automatisch außerhalb des Bildschirms.
+    val time = remember { mutableFloatStateOf(0.37f) }
+    val flash = remember { mutableFloatStateOf(0.5f) }
+    if (animate) {
+        LaunchedEffect(Unit) {
+            val start = withFrameMillis { it }
+            var last = 0L
+            while (true) {
+                withFrameMillis { ms ->
+                    if (ms - last >= 33L) {
+                        last = ms
+                        val e = ms - start
+                        time.floatValue = (e % 60_000L) / 60_000f
+                        flash.floatValue = (e % 7_000L) / 7_000f
+                    }
+                }
+            }
+        }
+    }
 
     val kind = SceneKind.of(condition)
     val terrain = Terrain.of(elevation)
@@ -97,21 +113,23 @@ fun WeatherScene(
                 val particles = Particles.make(kind, condition)
                 val stars = if (!isDay && (kind == SceneKind.CLEAR || kind == SceneKind.PARTLY)) Stars.make(70) else emptyList()
                 val clouds = Clouds.make(kind)
+                val cloudPuffs = cloudBrushes(clouds, kind, isDay, w)
+                val fogBands = if (kind == SceneKind.FOG) fogBrushes(w, h) else emptyList()
                 val fadeMask = Brush.verticalGradient(0f to Color.Black, 0.86f to Color.Black, 1f to Color.Transparent)
                 val textScrim = Brush.horizontalGradient(
                     0f to Color(0xA6071120), 0.55f to Color(0x40071120), 0.8f to Color(0x00071120),
                 )
                 onDrawBehind {
-                    val t = time?.value ?: 0.37f
+                    val t = time.floatValue
                     drawRect(sky)
                     drawStars(stars, t)
                     drawCelestial(kind, isDay, w, h)
-                    drawClouds(clouds, kind, isDay, w, h, t)
+                    drawClouds(clouds, cloudPuffs, w, h, t)
                     drawLandscape(land, terrain, kind, isDay, snowOnGround, w, h, horizon)
-                    if (kind == SceneKind.FOG) drawFog(w, h, t)
-                    drawParticles(particles, kind, w, h, t, windFactor)
+                    if (kind == SceneKind.FOG) drawFog(fogBands, w, h, t)
+                    drawParticles(particles, w, h, t, windFactor)
                     if (condition == WIND) drawWindStreaks(w, h, t)
-                    flash?.value?.let { f -> drawLightning(f, w, h, horizon) }
+                    if (stormy && animate) drawLightning(flash.floatValue, w, h, horizon)
                     // Lesbarkeit des Textes links
                     drawRect(textScrim)
                     // Weiches Ausblenden in den Seitenhintergrund
@@ -269,28 +287,37 @@ private object Clouds {
     }
 }
 
-private fun DrawScope.drawClouds(clouds: List<CloudBank>, kind: SceneKind, isDay: Boolean, w: Float, h: Float, t: Float) {
-    clouds.forEach { cb ->
+/** Ein weicher Fleck einer Wolkenbank: Mittelpunkt relativ zur Bank, Radius und vorberechneter Verlauf. */
+private class Puff(val center: Offset, val radius: Float, val brush: Brush)
+
+private fun cloudBrushes(clouds: List<CloudBank>, kind: SceneKind, isDay: Boolean, w: Float): List<List<Puff>> =
+    clouds.map { cb ->
         val cw = w * 0.55f * cb.scale
-        val x = ((cb.seed + t * cb.speed) % 1f) * (w + cw * 2) - cw
-        val y = h * cb.y
         val base = when {
             cb.dark -> if (isDay) Color(0xFF27313D) else Color(0xFF121820)
             kind == SceneKind.SNOW -> if (isDay) Color(0xFFC9D3DF) else Color(0xFF4A5566)
             else -> if (isDay) Color(0xFFE2E9F1) else Color(0xFF5A6678)
         }
-        // Weiche Wolkenbank aus mehreren radialen Flecken
-        val puffs = listOf(-0.32f to 0.05f, -0.12f to -0.12f, 0.1f to -0.06f, 0.3f to 0.06f, 0f to 0.12f)
-        puffs.forEachIndexed { i, (dx, dy) ->
+        val offsets = listOf(-0.32f to 0.05f, -0.12f to -0.12f, 0.1f to -0.06f, 0.3f to 0.06f, 0f to 0.12f)
+        offsets.mapIndexed { i, (dx, dy) ->
             val r = cw * (0.28f + 0.06f * ((i + 1) % 3))
-            val cc = Offset(x + dx * cw, y + dy * cw * 0.45f)
-            drawCircle(
+            val c = Offset(dx * cw, dy * cw * 0.45f)
+            Puff(
+                c, r,
                 Brush.radialGradient(
                     0f to base.copy(alpha = cb.alpha), 0.55f to base.copy(alpha = cb.alpha * 0.55f), 1f to base.copy(alpha = 0f),
-                    center = cc, radius = r,
+                    center = c, radius = r,
                 ),
-                r, cc,
             )
+        }
+    }
+
+private fun DrawScope.drawClouds(clouds: List<CloudBank>, puffs: List<List<Puff>>, w: Float, h: Float, t: Float) {
+    clouds.forEachIndexed { k, cb ->
+        val cw = w * 0.55f * cb.scale
+        val x = ((cb.seed + t * cb.speed) % 1f) * (w + cw * 2) - cw
+        translate(left = x, top = h * cb.y) {
+            puffs[k].forEach { p -> drawCircle(p.brush, p.radius, p.center) }
         }
     }
 }
@@ -501,7 +528,7 @@ private object Particles {
     )
 }
 
-private fun DrawScope.drawParticles(ps: List<Particle>, kind: SceneKind, w: Float, h: Float, t: Float, wind: Float) {
+private fun DrawScope.drawParticles(ps: List<Particle>, w: Float, h: Float, t: Float, wind: Float) {
     if (ps.isEmpty()) return
     val d = density
     val rainColor = Color(0xFFB4D2EE)
@@ -514,11 +541,9 @@ private fun DrawScope.drawParticles(ps: List<Particle>, kind: SceneKind, w: Floa
             val near = p.size / 4.4f
             val r = p.size * d
             if (p.size > 3.5f) {
-                // Nahe, unscharfe Flocke (Bokeh)
-                drawCircle(
-                    Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0f)), center = Offset(x, y), radius = r * 1.8f),
-                    r * 1.8f, Offset(x, y),
-                )
+                // Nahe, unscharfe Flocke (Bokeh) – zwei Kreise statt Verlauf (keine Objekte pro Bild)
+                drawCircle(Color.White.copy(alpha = 0.16f), r * 1.9f, Offset(x, y))
+                drawCircle(Color.White.copy(alpha = 0.45f), r * 1.1f, Offset(x, y))
             } else {
                 drawCircle(Color.White.copy(alpha = 0.45f + 0.5f * near), r, Offset(x, y))
             }
@@ -528,22 +553,27 @@ private fun DrawScope.drawParticles(ps: List<Particle>, kind: SceneKind, w: Floa
             val slant = len * (0.18f + 0.3f * abs(wind)) * (if (wind < 0) -1f else 1f)
             val x = ((p.x * w + slant * prog * 6f) % w + w) % w
             drawLine(
-                Brush.verticalGradient(listOf(rainColor.copy(alpha = 0f), rainColor.copy(alpha = 0.25f + 0.35f * p.size)), startY = y, endY = y + len),
+                rainColor.copy(alpha = 0.18f + 0.3f * p.size),
                 Offset(x, y), Offset(x + slant, y + len), strokeWidth = (0.8f + p.size * 0.6f) * d, cap = StrokeCap.Round,
             )
         }
     }
 }
 
-private fun DrawScope.drawFog(w: Float, h: Float, t: Float) {
-    for (i in 0 until 6) {
-        val y = h * (0.35f + i * 0.09f)
+private class FogBand(val y: Float, val bandH: Float, val brush: Brush)
+
+private fun fogBrushes(w: Float, h: Float): List<FogBand> = List(6) { i ->
+    val y = h * (0.35f + i * 0.09f)
+    val bandH = h * (0.08f + 0.02f * (i % 3))
+    FogBand(y, bandH, Brush.radialGradient(listOf(Color(0x59D7DEE6), Color(0x00D7DEE6)), center = Offset(w * 0.5f, y), radius = w * 0.6f))
+}
+
+private fun DrawScope.drawFog(bands: List<FogBand>, w: Float, h: Float, t: Float) {
+    bands.forEachIndexed { i, b ->
         val dx = sin((t * (1 + i % 2) + i * 0.17f) * 2f * PI.toFloat()) * w * 0.08f
-        val bandH = h * (0.08f + 0.02f * (i % 3))
-        drawOval(
-            Brush.radialGradient(listOf(Color(0x59D7DEE6), Color(0x00D7DEE6)), center = Offset(w * 0.5f + dx, y), radius = w * 0.6f),
-            topLeft = Offset(-w * 0.15f + dx, y - bandH / 2), size = Size(w * 1.3f, bandH),
-        )
+        translate(left = dx) {
+            drawOval(b.brush, topLeft = Offset(-w * 0.15f, b.y - b.bandH / 2), size = Size(w * 1.3f, b.bandH))
+        }
     }
 }
 

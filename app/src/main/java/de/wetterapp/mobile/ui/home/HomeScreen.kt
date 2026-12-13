@@ -419,8 +419,8 @@ private fun eventTitle(raw: String): String {
 }
 
 /**
- * Amtliche Warnung, ruhig gestaltet: dunkle Karte mit Farbleiste in Warnstufenfarbe, Symbol im Kreis,
- * Ereignis in normaler Schreibweise, Stufenanzeige (1–4) und Gültigkeit. Details per Tippen.
+ * Amtliche Warnung, dezent: eine schmale Zeile im Stil der Status-Kapseln. Farbe nur am Symbol und an der Stufe,
+ * Ereignis in normaler Schreibweise, Gültigkeit kurz. Details (Volltext, alle Warnungen) per Tippen.
  */
 @Composable
 private fun AlertBanner(alerts: List<WeatherAlert>, tz: String?, now: Long, onClick: () -> Unit) {
@@ -431,77 +431,35 @@ private fun AlertBanner(alerts: List<WeatherAlert>, tz: String?, now: Long, onCl
     val events = sorted.map { eventTitle(it.event) }.filter { it.isNotBlank() }.distinct()
     val title = events.take(2).joinToString(" & ").ifBlank { top.headline.ifBlank { "Wetterwarnung" } }
     val more = (events.size - 2).coerceAtLeast(0)
-    val shape = RoundedCornerShape(16.dp)
-    val animate = LocalAnimationsEnabled.current
-    val pulse = if (animate && level >= 3) rememberInfiniteTransition(label = "alert").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "pulse",
-    ).value else 0f
-
+    val shape = RoundedCornerShape(12.dp)
+    val text = buildAnnotatedString {
+        withStyle(SpanStyle(color = WColors.TextPrimary, fontWeight = FontWeight.SemiBold)) { append(title) }
+        if (more > 0) withStyle(SpanStyle(color = WColors.TextSecondary)) { append(" +$more") }
+        if (level in 1..4) {
+            withStyle(SpanStyle(color = WColors.TextTertiary)) { append("  ·  ") }
+            withStyle(SpanStyle(color = color)) { append("Stufe $level") }
+        }
+        top.expires?.let {
+            withStyle(SpanStyle(color = WColors.TextTertiary)) { append("  ·  ") }
+            withStyle(SpanStyle(color = WColors.TextSecondary)) { append("bis ${untilLabel(it, tz, now).removeSuffix(" Uhr")}") }
+        }
+    }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = WDims.ScreenPadding)
             .clip(shape)
-            .background(Color(0xEB111B28))
-            .border(1.dp, color.copy(alpha = 0.35f), shape)
-            .drawBehind {
-                // Farbleiste links in Warnstufenfarbe + leichter Farbschimmer
-                drawRect(Brush.horizontalGradient(listOf(color.copy(alpha = 0.16f), Color.Transparent), endX = size.width * 0.55f))
-                drawRect(color, size = Size(4.dp.toPx(), size.height))
-            }
+            .background(Color(0x8C0E1A2B))
+            .border(1.dp, Color(0x334B5F78), shape)
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, end = 8.dp, top = 11.dp, bottom = 11.dp),
+            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            if (pulse > 0f) {
-                Box(
-                    Modifier.size(40.dp).graphicsLayer { scaleX = 1f + pulse * 0.35f; scaleY = 1f + pulse * 0.35f; alpha = 1f - pulse }
-                        .clip(CircleShape).background(color.copy(alpha = 0.35f)),
-                )
-            }
-            Box(Modifier.size(40.dp).clip(CircleShape).background(color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                Icon(AppIcons.Warning, null, tint = color, modifier = Modifier.size(21.dp))
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    title, style = WType.RowBold.copy(fontSize = 16.sp, lineHeight = 20.sp, color = WColors.TextPrimary),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                )
-                if (more > 0) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "+$more", style = WType.Caption.copy(color = WColors.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x33FFFFFF)).padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (level in 1..4) {
-                    // Stufenanzeige: 4 Segmente, gefüllt bis zur Warnstufe
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        for (k in 1..4) {
-                            Box(
-                                Modifier.width(11.dp).height(5.dp).clip(RoundedCornerShape(2.dp))
-                                    .background(if (k <= level) (WColors.WarningColors[k] ?: color) else Color(0x33FFFFFF)),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(7.dp))
-                    Text("Stufe $level · ${top.severity.label}", style = WType.Caption.copy(color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                } else {
-                    Text(top.severity.label, style = WType.Caption.copy(color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
-                }
-            }
-            Spacer(Modifier.height(3.dp))
-            Text(
-                listOfNotNull("Amtlich · DWD", top.expires?.let { "bis ${untilLabel(it, tz, now)}" }).joinToString(" · "),
-                style = WType.Caption.copy(color = WColors.TextSecondary, fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(AppIcons.ChevronRight, "Details", tint = WColors.TextSecondary, modifier = Modifier.size(18.dp))
+        Icon(AppIcons.Warning, "Amtliche Warnung (DWD)", tint = color, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(9.dp))
+        Text(
+            text, style = WType.Body.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        )
+        Icon(AppIcons.ChevronRight, "Details", tint = WColors.TextTertiary, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -548,7 +506,7 @@ private fun CurrentWeather(
         Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
             StatusLine(state, weather, now, online, onSource)
             if (alerts.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
                 AlertBanner(alerts, weather.timezone, now, onWarnings)
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {

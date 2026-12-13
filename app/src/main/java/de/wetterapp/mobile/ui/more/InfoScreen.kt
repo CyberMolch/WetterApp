@@ -115,6 +115,7 @@ private val licenses = listOf(
 )
 
 private val changelog = listOf(
+    Block("1.0d (versionCode 9)", "Warnung oben dezenter: schmale Zeile im Stil der Status-Kapseln, Farbe nur an Symbol und Stufe."),
     Block(
         "1.0c (versionCode 8)",
         "Warnbereich neu gestaltet: ruhige dunkle Karte mit Farbleiste, Symbol im Kreis, Ereignis in normaler Schreibweise, " +

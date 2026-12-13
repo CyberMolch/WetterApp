@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0d (versionCode 9) – 2026-12-13
+
+- Warnung oben dezenter: eine schmale Zeile im Stil der Status-Kapseln („⚠ Glätte · Stufe 1 · bis morgen 10:00“), Farbe nur am Symbol und an der Stufe, kein Pulsieren, keine Farbleiste; Details weiterhin per Tippen
+
 ## 1.0c (versionCode 8) – 2026-12-13
 
 - Warnbereich oben neu gestaltet: dunkle Karte statt greller Rahmen mit Leuchten, Farbleiste und Symbol in Warnstufenfarbe, Ereignis in normaler Schreibweise („Glätte & Schneefall“ statt Großbuchstaben), Stufenanzeige mit 4 Segmenten und DWD-Bezeichnung, Gültigkeit in eigener Zeile; weitere Warnungen als „+N“; ab Stufe 3 pulsiert das Symbol
